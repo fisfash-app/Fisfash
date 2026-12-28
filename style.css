@@ -1,0 +1,24 @@
+:root{--bg:#fff0f5;--card:#ffffff;--text:#4a2438;--pink:#ff7eb6;--soft:#ffd6e7;--shadow:0 6px 18px rgba(255,126,182,.25)}
+[data-theme=dark]{--bg:#1d1220;--card:#2b1b30;--text:#ffe6f1;--pink:#ff8fc2;--soft:#4a2a50;--shadow:0 6px 18px rgba(0,0,0,.4)}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);padding-bottom:76px}
+header{text-align:center;padding:14px;font-size:24px;font-weight:700;color:var(--pink)}
+.card{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:16px;margin:12px}
+input,textarea,select{width:100%;padding:12px;border-radius:16px;border:2px solid var(--soft);background:var(--bg);color:var(--text);font-size:16px;margin:6px 0}
+button{background:var(--pink);color:#fff;border:0;border-radius:18px;padding:12px 18px;font-size:16px;cursor:pointer;margin:4px 0}
+button.small{padding:6px 10px;font-size:13px;background:var(--soft);color:var(--text)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);box-shadow:0 -4px 14px rgba(0,0,0,.1)}
+nav button{flex:1;background:none;color:var(--text);border-radius:0;font-size:22px;margin:0}
+nav button.on{background:var(--soft)}
+.page{display:none}.page.on{display:block}
+.msg{background:var(--soft);border-radius:18px;padding:10px 14px;margin:8px 0}
+.mine{background:var(--pink);color:#fff;margin-left:30px}
+.avatar{font-size:28px;margin-right:6px}
+.deco{position:fixed;font-size:26px;opacity:.5;pointer-events:none}
+.fly{position:fixed;font-size:34px;pointer-events:none;animation:fly 3s linear forwards;z-index:99}
+@keyframes fly{from{transform:translateY(0)}to{transform:translateY(-110vh) rotate(40deg)}}
+.fall{position:fixed;top:-40px;font-size:30px;pointer-events:none;animation:fall 3.5s linear forwards;z-index:99}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+.peek{position:fixed;bottom:-80px;left:40%;font-size:80px;z-index:99;animation:peek 2.5s ease forwards}
+@keyframes peek{50%{transform:translateY(-110px)}to{transform:translateY(0)}}
+.qr{max-width:200px;border-radius:16px;display:block;margin:8px auto}
