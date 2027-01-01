@@ -502,22 +502,32 @@ $("grpText").addEventListener("keydown", (e) => { if (e.key === "Enter") sendGro
 
 // ---------- Reply ছবি (story) ----------
 function makeReplyImage(m){
-  const replyText = prompt("ছবিতে তোমার reply লেখো") || "";
+  const replyText = prompt("Write your reply for the story") || "";
+  const pick = prompt("Choose story style: 1 Black&White, 2 Pinkish, 3 Lavender, 4 Dark","1") || "1";
+  const styles={
+    "1":{a:"#111111",b:"#444444",card:"#ffffff",ink:"#111111",accent:"#111111",emoji:"🖤"},
+    "2":{a:"#ff8fab",b:"#ffc2d4",card:"#ffffff",ink:"#7a1f3d",accent:"#ff5c8a",emoji:"🌸"},
+    "3":{a:"#a78bfa",b:"#ddd0ff",card:"#ffffff",ink:"#33254d",accent:"#7c5cd6",emoji:"💜"},
+    "4":{a:"#0f0f1a",b:"#23233a",card:"#1c1c2e",ink:"#f5f5f5",accent:"#ff8fab",emoji:"🌙"}
+  };
+  const st=styles[pick.trim()]||styles["1"];
   const c=document.createElement("canvas"); c.width=1080; c.height=1920;
   const x=c.getContext("2d");
-  const g=x.createLinearGradient(0,0,0,1920); g.addColorStop(0,"#ff8fab"); g.addColorStop(1,"#7b2ff7");
+  const g=x.createLinearGradient(0,0,0,1920); g.addColorStop(0,st.a); g.addColorStop(1,st.b);
   x.fillStyle=g; x.fillRect(0,0,1080,1920);
-  x.fillStyle="#fff"; x.textAlign="center";
-  x.font="bold 64px sans-serif"; x.fillText("🌸 ফিসফাস 💌",540,220);
-  x.fillStyle="rgba(255,255,255,.95)"; x.beginPath(); x.roundRect(90,340,900,620,50); x.fill();
-  x.fillStyle="#333"; x.font="48px sans-serif";
-  const wrap=(t,y)=>{ const words=t.split(" "); let line="",yy=y;
-    for(const w of words){ if((line+" "+w).length>26){ x.fillText(line,540,yy); yy+=64; line=w; } else line=line?line+" "+w:w; }
+  x.fillStyle=st.ink==="#111111"?"#fff":"#fff"; x.textAlign="center";
+  x.font="bold 72px sans-serif"; x.fillText(st.emoji+" Fisfash 💌",540,230);
+  x.fillStyle=st.card; x.beginPath(); x.roundRect(90,340,900,640,56); x.fill();
+  x.fillStyle=st.accent; x.font="bold 40px sans-serif"; x.fillText("anonymous message",540,430);
+  x.fillStyle=st.ink; x.font="52px sans-serif";
+  const wrap=(t,y)=>{ const words=String(t).split(" "); let line="",yy=y;
+    for(const w of words){ if((line+" "+w).length>24){ x.fillText(line,540,yy); yy+=70; line=w; } else line=line?line+" "+w:w; }
     x.fillText(line,540,yy); return yy; };
-  wrap(m.text,480);
-  x.fillStyle="#fff"; x.font="bold 56px sans-serif"; wrap(replyText,1150);
-  x.font="44px sans-serif"; x.fillText("আমাকে anonymous মেসেজ পাঠাও 👇",540,1650);
-  x.fillText("fisfash-ec549.web.app",540,1740);
+  wrap(m.text,540);
+  if(replyText){ x.fillStyle="#fff"; x.font="bold 60px sans-serif"; wrap(replyText,1180); }
+  x.fillStyle="#fff"; x.font="46px sans-serif";
+  x.fillText("Send me an anonymous message 👇",540,1660);
+  x.font="bold 44px sans-serif"; x.fillText($("myLink").value.replace("https://",""),540,1750);
   c.toBlob(async(blob)=>{
     const file=new File([blob],"fisfash-reply.png",{type:"image/png"});
     if(navigator.canShare && navigator.canShare({files:[file]})){
