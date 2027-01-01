@@ -344,7 +344,7 @@ $("subBtn").onclick = async () => {
 // ---------- তোমার অ্যাডমিন অনুমোদন ----------
 function loadAdmin(){
   const box = document.createElement("div"); box.className = "card"; box.innerHTML = "<h3>👑 Admin Panel</h3><input id=\"grantEmail\" placeholder=\"Gmail to give admin power\"><button id=\"grantBtn\" class=\"small\">👑 Give admin power</button><div id=\"adminList\"></div><p id=\"adminStats\"></p><h4>💎 Payments</h4><div id=\"payList\"></div><h4>🚩 Reports</h4><div id=\"repList\"></div><h4>👥 Users</h4><div id=\"userList\"></div>";
-  $("setPage").appendChild(box);
+  if(document.getElementById("adminPanel")) return; box.id="adminPanel"; $("setPage").prepend(box);
   onSnapshot(query(collection(db, "payments"), where("status", "==", "pending")), (snap) => {
     const list = $("payList"); list.innerHTML = "";
     snap.docs.forEach((x) => {
