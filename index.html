@@ -6,7 +6,7 @@
 <link rel="icon" href="logo.png">
 <meta name="theme-color" content="#f4529b">
 <title>ফিসফাস</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=32">
 </head>
 <body>
 <div id="loginGate" style="display:none;position:fixed;inset:0;z-index:200;background:var(--bg);padding:40px 22px;overflow:auto">
@@ -52,6 +52,11 @@
     </select>
     <label class="check"><input type="checkbox" id="hideMe"> আমার নাম গোপন রাখব (গোপন সাবস্ক্রিপশন লাগবে)</label>
     <button id="sendBtn">পাঠাও 💌</button>
+    <p class="hint" style="text-align:center">Want your own link?</p>
+    <div style="display:flex;gap:8px">
+      <button id="sendLogin" class="small" style="flex:1">Log in</button>
+      <button id="sendSignup" class="small" style="flex:1">Create account</button>
+    </div>
   </div>
 </div>
 
@@ -179,6 +184,6 @@
   </nav>
 </div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=32"></script>
 </body>
 </html>

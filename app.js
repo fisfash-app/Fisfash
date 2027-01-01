@@ -846,3 +846,8 @@ async function checkAdmin(){
   window.isAdminUser=ok;
   if(ok) loadAdmin();
 }
+
+if($("sendLogin")) $("sendLogin").onclick=()=>{ location.href=location.pathname; };
+if($("sendSignup")) $("sendSignup").onclick=()=>{ sessionStorage.setItem("wantSignup","1"); location.href=location.pathname; };
+if(sessionStorage.getItem("wantSignup")){ sessionStorage.removeItem("wantSignup");
+  setTimeout(()=>{ if($("showSignup")) $("showSignup").click(); },900); }
