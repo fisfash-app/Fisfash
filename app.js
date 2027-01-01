@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, collection, query, where, orderBy, limit, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, collection, query, where, orderBy, limit, onSnapshot, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBzu4keM7aiemEbtXtFTGyvfemFUG0dm9g",
@@ -15,15 +15,24 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 const $ = (id) => document.getElementById(id);
-const AVATARS = ["🐻","🐼","🐻‍❄️","🐦","🍓","🍑","🍒","🌸"];
+const AVATARS = ["👤","✨","🌙","⭐","💬","🖤","🤍","🌸"];
 const ADMIN_UID = ""; // পরে এখানে তোমার ইউআইডি বসাবে
 let me = null;      // আমার uid
 let myProfile = {}; // আমার প্রোফাইল
+let targetUid = null; // লিংকের মানুষটার আসল uid (ইউজারনেম হলেও)
+function cleanUsername(v){ return (v||"").trim().replace(/^@+/,"").toLowerCase(); }
+function validUsername(u){ return /^[a-z0-9._]{3,20}$/.test(u) && !u.startsWith(".") && !u.endsWith(".") && !u.includes(".."); }
+function refreshMyLink(){
+  const key = myProfile.username || me;
+  $("myLink").value = "https://fisfash-ec549.web.app/?u=" + encodeURIComponent(key);
+  if ($("myId")) $("myId").value = me || "";
+  if ($("username") && document.activeElement !== $("username")) $("username").value = myProfile.username ? "@"+myProfile.username : "";
+}
 
 // ---------- ডার্ক / লাইট মোড ----------
 function setTheme(t){ document.documentElement.setAttribute("data-theme", t); localStorage.setItem("theme", t); }
-setTheme(localStorage.getItem("theme") || "light");
-$("themeBtn").onclick = () => setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+setTheme(localStorage.getItem("theme") || "mono");
+document.querySelectorAll("[data-theme-pick]").forEach(b=>b.onclick=()=>setTheme(b.dataset.themePick));
 
 // ---------- নিচের মেনু ----------
 document.querySelectorAll("nav button").forEach((b) => {
@@ -86,7 +95,7 @@ onAuthStateChanged(auth, async (user) => {
     await setDoc(doc(db, "users", me), myProfile);
   } else { myProfile = snap.data(); }
   $("nick").value = myProfile.nick || "";
-  $("myLink").value = location.origin + location.pathname + "?u=" + me;
+  refreshMyLink();
   buildAvatars();
   if (target && target !== me) { await openSendPage(); }
   if (window.startMain) window.startMain();
@@ -101,12 +110,36 @@ function buildAvatars(){
     $("avatarRow").appendChild(b);
   });
 }
+$("copyIdBtn").onclick = async () => {
+  const v = myProfile.username ? "@"+myProfile.username : me;
+  try { await navigator.clipboard.writeText(v); } catch { $("myId").select(); document.execCommand("copy"); }
+  alert("কপি হয়েছে: " + v);
+};
 $("saveProfile").onclick = async () => {
+  const wanted = cleanUsername($("username").value);
+  if (wanted && !validUsername(wanted)) return alert("ইউজারনেম ঠিক না। ৩–২০ অক্ষর, ছোট হাতের ইংরেজি/সংখ্যা/_/. দাও, যেমন @griffith_07");
+  if (wanted && wanted !== (myProfile.username || "")) {
+    try {
+      await runTransaction(db, async (tx) => {
+        const ref = doc(db, "usernames", wanted);
+        const snap = await tx.get(ref);
+        if (snap.exists() && snap.data().uid !== me) throw new Error("taken");
+        tx.set(ref, { uid: me, createdAt: serverTimestamp() });
+        if (myProfile.username) tx.delete(doc(db, "usernames", myProfile.username));
+        tx.update(doc(db, "users", me), { username: wanted });
+      });
+      myProfile.username = wanted;
+    } catch (e) {
+      if (String(e && e.message).includes("taken")) return alert("দুঃখিত, @"+wanted+" নামটা অন্য কেউ আগেই নিয়েছে। আলাদা নাম দাও।");
+      return alert("ইউজারনেম সেভ হয়নি। Firestore rules-এ usernames collection allow আছে কিনা দেখো।");
+    }
+  }
   myProfile.nick = $("nick").value.trim() || myProfile.nick;
   const f = $("avatarFile").files[0];
   if (f) myProfile.photo = await shrink(f);
-  await updateDoc(doc(db, "users", me), { nick: myProfile.nick, avatar: myProfile.avatar || AVATARS[0], photo: myProfile.photo || null });
-  alert("সেভ হয়েছে 🌸");
+  await updateDoc(doc(db, "users", me), { nick: myProfile.nick, username: myProfile.username || null, avatar: myProfile.avatar || AVATARS[0], photo: myProfile.photo || null });
+  refreshMyLink();
+  alert("সেভ হয়েছে 🌸" + (myProfile.username ? " তোমার ইউজারনেম: @"+myProfile.username : ""));
 };
 
 // ---------- লিংক কপি ----------
@@ -116,10 +149,21 @@ $("copyBtn").onclick = async () => {
 };
 
 // ---------- মেসেজ পাঠানোর পেজ ----------
+async function resolveUserKey(key){
+  const k = cleanUsername(decodeURIComponent(key || ""));
+  if (validUsername(k)) {
+    const u = await getDoc(doc(db, "usernames", k));
+    if (u.exists()) return u.data().uid;
+  }
+  return key; // পুরনো UID লিংকও চলবে
+}
 async function openSendPage(){
-  const t = await getDoc(doc(db, "users", target));
+  targetUid = await resolveUserKey(target);
+  if (!targetUid || targetUid === me) return;
+  const t = await getDoc(doc(db, "users", targetUid));
   if (!t.exists()) return;
-  $("toName").textContent = (t.data().nick || "") + " কে মেসেজ পাঠাও 💌";
+  const d = t.data();
+  $("toName").textContent = (d.nick || "") + (d.username ? " (@" + d.username + ")" : "") + " কে মেসেজ পাঠাও 💌";
   $("sendPage").classList.add("on");
 }
 $("sendBtn").onclick = async () => {
@@ -135,7 +179,7 @@ $("sendBtn").onclick = async () => {
     }
   }
   await addDoc(collection(db, "messages"), {
-    to: target, from: me, fromName: $("senderName").value.trim() || "অজানা",
+    to: targetUid || target, from: me, fromName: $("senderName").value.trim() || "অজানা",
     text, anim: $("animPick").value, hidden, createdAt: serverTimestamp()
   });
   play($("animPick").value);
@@ -145,7 +189,7 @@ $("sendBtn").onclick = async () => {
 
 // পরের অংশে বাকি ফিচার আসবে
 export { db, auth, me, myProfile, play, $, doc, getDoc, setDoc, addDoc, updateDoc, collection, query, where, orderBy, limit, onSnapshot, serverTimestamp, ADMIN_UID, AVATARS };
-import { arrayUnion, increment, deleteDoc, Timestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { arrayUnion, arrayRemove, increment, deleteDoc, Timestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const esc = (s) => { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; };
 let isRecvSub = false;
@@ -157,7 +201,7 @@ window.startMain = async function(){
   const s = await getDoc(doc(db, "users", me));
   const d = s.data() || {};
   isRecvSub = !!(d.receiverUntil && d.receiverUntil.toMillis() > Date.now());
-  loadInbox(); loadPolls(); loadChat(); buildLocationBtn();
+  loadInbox(); loadPolls(); loadChat(); buildLocationBtn(); loadGroups();
   if (me === ADMIN_UID && ADMIN_UID) loadAdmin();
 };
 
@@ -168,10 +212,22 @@ function loadInbox(){
       .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     const box = $("inboxList"); box.innerHTML = "";
     const seen = JSON.parse(localStorage.getItem("seen") || "[]");
-    rows.forEach((m) => {
+    const blocked=JSON.parse(localStorage.getItem("blocked")||"[]");
+    rows.filter(m=>!blocked.includes(m.from)).forEach((m) => {
       const name = m.hidden ? "🙈 গোপন" : (isRecvSub ? "👤 " + esc(m.fromName) : "🔒 নাম দেখতে সাবস্ক্রিপশন লাগবে");
       const div = document.createElement("div"); div.className = "msg";
       div.innerHTML = `<b>${name}</b><p>${esc(m.text)}</p>`;
+      const hb=document.createElement("button"); hb.className="small"; hb.textContent="💡 Hint";
+      hb.onclick=()=>{ if(isRecvSub){ const n=m.fromName||"অজানা"; alert("💡 Hint: নাম শুরু '"+n[0]+"' দিয়ে, নামে "+n.length+"টা অক্ষর"); } else alert("🔒 Hint দেখতে সাবস্ক্রিপশন লাগবে"); };
+      div.appendChild(hb);
+      const ib=document.createElement("button"); ib.className="small"; ib.textContent="🖼️ Reply ছবি";
+      ib.onclick=()=>makeReplyImage(m); div.appendChild(ib);
+      const rb=document.createElement("button"); rb.className="small"; rb.textContent="🚩 Report";
+      rb.onclick=async()=>{ await addDoc(collection(db,"reports"),{msgId:m.id,from:m.from,reporter:me,text:m.text,createdAt:serverTimestamp()}); alert("Report গেছে 🚩"); };
+      div.appendChild(rb);
+      const bb=document.createElement("button"); bb.className="small"; bb.textContent="🚫 Block";
+      bb.onclick=()=>{ const bl=JSON.parse(localStorage.getItem("blocked")||"[]"); bl.push(m.from); localStorage.setItem("blocked",JSON.stringify(bl)); div.remove(); alert("Block করা হয়েছে 🚫"); };
+      div.appendChild(bb);
       if (isRecvSub) {
         const b = document.createElement("button"); b.className = "small"; b.textContent = "↩️ রিপ্লাই";
         b.onclick = () => reply(m); div.appendChild(b);
@@ -238,8 +294,8 @@ function loadChat(){
       const m = x.data();
       if (blocked().includes(m.uid)) return;
       const div = document.createElement("div"); div.className = "msg" + (m.uid === me ? " mine" : "");
-      const pic = m.photo ? `<img src="${m.photo}" width="28" height="28" style="border-radius:50%">` : `<span class="avatar">${esc(m.avatar || "🐻")}</span>`;
-      div.innerHTML = `${pic}<b>${esc(m.nick)}</b><p>${esc(m.text)}</p>`;
+      const pic = m.photo ? `<img src="${m.photo}" width="28" height="28" style="border-radius:50%">` : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
+      div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b><p>${esc(m.text)}</p>`;
       if (m.uid !== me) {
         const r = document.createElement("button"); r.className = "small"; r.textContent = "রিপোর্ট";
         r.onclick = async () => { await addDoc(collection(db, "reports"), { room, msgId: x.id, text: m.text, by: me, uid: m.uid, createdAt: serverTimestamp() }); alert("রিপোর্ট গেছে"); };
@@ -258,7 +314,7 @@ function loadChat(){
 }
 async function sendChat(text){
   if (!text.trim()) return;
-  await addDoc(collection(db, "rooms", room, "msgs"), { uid: me, nick: myProfile.nick || "বন্ধু", avatar: myProfile.avatar || "🐻", photo: myProfile.photo || null, text: text.trim().slice(0, 500), createdAt: serverTimestamp() });
+  await addDoc(collection(db, "rooms", room, "msgs"), { uid: me, nick: myProfile.nick || "বন্ধু", username: myProfile.username || null, avatar: myProfile.avatar || "👤", photo: myProfile.photo || null, text: text.trim().slice(0, 500), createdAt: serverTimestamp() });
 }
 $("chatSend").onclick = async () => { await sendChat($("chatText").value); $("chatText").value = ""; };
 
@@ -301,3 +357,218 @@ function loadAdmin(){
     });
   });
 }
+
+
+// ---------- গ্রুপ ----------
+// ডেটা: groups/{groupId} = { name, owner, members:[uid...], pending:[uid...], createdAt }
+//       groups/{groupId}/msgs/{msgId} = { uid, nick, avatar, photo, text, createdAt }
+let currentGroup = null;   // এখন খোলা গ্রুপের আইডি
+let unsubInvites = null;
+let unsubMyGroups = null;
+let unsubGroupMsgs = null;
+
+// গ্রুপ বানানো: নাম + আরও কমপক্ষে দুজনের আইডি লাগবে
+$("grpMake").onclick = async () => {
+  const name = $("grpName").value.trim();
+  const raw = [...new Set($("grpIds").value.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean))];
+  if (!name) return alert("গ্রুপের নাম লেখো 👥");
+  const resolved = [];
+  for (const item of raw) {
+    const uid = await resolveUserKey(item.replace(/^@+/,""));
+    if (uid && uid !== me && !resolved.includes(uid)) resolved.push(uid);
+  }
+  const ids = [...new Set([...resolved, ...grpSelected.map(u=>u.uid)])];
+  if (ids.length < 2) return alert("আরও কমপক্ষে দুজনের সঠিক ইউজারনেম (@name) বা আইডি দাও");
+  await addDoc(collection(db, "groups"), {
+    name, owner: me, members: [me], pending: ids, createdAt: serverTimestamp()
+  });
+  $("grpName").value = ""; $("grpIds").value = ""; grpSelected=[]; renderSelected();
+  alert("গ্রুপ বানানো হয়েছে 👥 আমন্ত্রণ পাঠানো হয়েছে 💌");
+};
+
+function loadGroups(){
+  // আমন্ত্রণ: যেসব গ্রুপে আমার আইডি pending-এ আছে
+  if (unsubInvites) unsubInvites();
+  unsubInvites = onSnapshot(query(collection(db, "groups"), where("pending", "array-contains", me)), (snap) => {
+    const box = $("grpInvites"); box.innerHTML = "";
+    if (snap.empty) { box.innerHTML = '<div class="empty">📨 কোনো আমন্ত্রণ নেই</div>'; return; }
+    snap.docs.forEach((x) => {
+      const g = x.data();
+      const div = document.createElement("div"); div.className = "msg";
+      div.innerHTML = `<b>👥 ${esc(g.name)}</b><p>${(g.members || []).length} জন আছে, তোমাকে ডেকেছে 💌</p>`;
+      const yes = document.createElement("button"); yes.className = "small"; yes.textContent = "✅ যোগ দাও";
+      yes.onclick = async () => {
+        await updateDoc(doc(db, "groups", x.id), { members: arrayUnion(me), pending: arrayRemove(me) });
+        alert("গ্রুপে যোগ দিলে 🎉");
+      };
+      const no = document.createElement("button"); no.className = "small"; no.textContent = "❌ না";
+      no.onclick = async () => {
+        await updateDoc(doc(db, "groups", x.id), { pending: arrayRemove(me) });
+      };
+      div.appendChild(yes); div.appendChild(no); box.appendChild(div);
+    });
+  });
+
+  // আমার গ্রুপ: যেসব গ্রুপে আমি member
+  if (unsubMyGroups) unsubMyGroups();
+  unsubMyGroups = onSnapshot(query(collection(db, "groups"), where("members", "array-contains", me)), (snap) => {
+    const box = $("grpList"); box.innerHTML = "";
+    if (snap.empty) { box.innerHTML = '<div class="empty">👥 এখনো কোনো গ্রুপ নেই</div>'; return; }
+    snap.docs.forEach((x) => {
+      const g = x.data();
+      const div = document.createElement("div"); div.className = "msg";
+      div.innerHTML = `<b>👥 ${esc(g.name)}</b><p>${(g.members || []).length} জন সদস্য</p>`;
+      const open = document.createElement("button"); open.className = "small"; open.textContent = "চ্যাট খুলো 💬";
+      open.onclick = () => openGroup(x.id, g.name);
+      div.appendChild(open); box.appendChild(div);
+    });
+  });
+}
+
+function openGroup(groupId, groupName){
+  currentGroup = groupId;
+  $("grpChatBox").style.display = "block";
+  $("grpTitle").textContent = "👥 " + groupName;
+  if (unsubGroupMsgs) unsubGroupMsgs();
+  unsubGroupMsgs = onSnapshot(
+    query(collection(db, "groups", groupId, "msgs"), orderBy("createdAt", "desc"), limit(60)),
+    (snap) => {
+      const box = $("grpMsgs"); box.innerHTML = "";
+      if (snap.empty) {
+        box.innerHTML = '<div class="empty">💬 এখনো কোনো মেসেজ নেই, প্রথমটা তুমি লেখো!</div>';
+        return;
+      }
+      snap.docs.reverse().forEach((x) => {
+        const m = x.data();
+        const div = document.createElement("div");
+        div.className = "msg" + (m.uid === me ? " mine" : "");
+        const pic = m.photo
+          ? `<img src="${m.photo}" width="28" height="28" style="border-radius:50%">`
+          : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
+        div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b><p>${esc(m.text)}</p>`;
+        box.appendChild(div);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+  );
+  $("grpChatBox").scrollIntoView({ behavior: "smooth" });
+}
+
+async function sendGroupMsg(){
+  if (!currentGroup) return alert("আগে একটা গ্রুপ খুলো 👥");
+  const text = $("grpText").value.trim();
+  if (!text) return;
+  await addDoc(collection(db, "groups", currentGroup, "msgs"), {
+    uid: me, nick: myProfile.nick || "বন্ধু", username: myProfile.username || null, avatar: myProfile.avatar || "👤",
+    photo: myProfile.photo || null, text: text.slice(0, 500), createdAt: serverTimestamp()
+  });
+  $("grpText").value = "";
+}
+$("grpSend").onclick = sendGroupMsg;
+$("grpText").addEventListener("keydown", (e) => { if (e.key === "Enter") sendGroupMsg(); });
+
+// ---------- Reply ছবি (story) ----------
+function makeReplyImage(m){
+  const replyText = prompt("ছবিতে তোমার reply লেখো") || "";
+  const c=document.createElement("canvas"); c.width=1080; c.height=1920;
+  const x=c.getContext("2d");
+  const g=x.createLinearGradient(0,0,0,1920); g.addColorStop(0,"#ff8fab"); g.addColorStop(1,"#7b2ff7");
+  x.fillStyle=g; x.fillRect(0,0,1080,1920);
+  x.fillStyle="#fff"; x.textAlign="center";
+  x.font="bold 64px sans-serif"; x.fillText("🌸 ফিসফাস 💌",540,220);
+  x.fillStyle="rgba(255,255,255,.95)"; x.beginPath(); x.roundRect(90,340,900,620,50); x.fill();
+  x.fillStyle="#333"; x.font="48px sans-serif";
+  const wrap=(t,y)=>{ const words=t.split(" "); let line="",yy=y;
+    for(const w of words){ if((line+" "+w).length>26){ x.fillText(line,540,yy); yy+=64; line=w; } else line=line?line+" "+w:w; }
+    x.fillText(line,540,yy); return yy; };
+  wrap(m.text,480);
+  x.fillStyle="#fff"; x.font="bold 56px sans-serif"; wrap(replyText,1150);
+  x.font="44px sans-serif"; x.fillText("আমাকে anonymous মেসেজ পাঠাও 👇",540,1650);
+  x.fillText("fisfash-ec549.web.app",540,1740);
+  const a2=document.createElement("a"); a2.download="fisfash-reply.png"; a2.href=c.toDataURL("image/png"); a2.click();
+  alert("ছবি download হয়েছে 🖼️ Instagram story-তে দাও");
+}
+// ---------- UID / @username Search (গ্রুপে add) ----------
+let grpSelected=[];
+function renderSelected(){
+  const box=$("grpSelected"); if(!box) return;
+  box.innerHTML=grpSelected.length? "<b>✅ Add করা:</b> "+grpSelected.map(u=>esc(u.label)).join(", ") : "";
+}
+if($("grpSearchBtn")) $("grpSearchBtn").onclick=async()=>{
+  const q=$("grpSearch").value.trim().replace(/^@+/,"");
+  const box=$("grpSearchResult"); box.innerHTML="খুঁজতেছি... 🔍";
+  if(!q) return box.innerHTML="UID বা @username লেখো";
+  const uid=await resolveUserKey(q);
+  if(!uid) return box.innerHTML="❌ পাওয়া যায়নি। UID/@username ঠিক আছে কিনা দেখো";
+  if(uid===me) return box.innerHTML="এটা তুমি নিজেই 😄";
+  let label="@"+q;
+  try{ const u=await getDoc(doc(db,"users",uid)); const d=u.data()||{};
+    label=(d.nick||"বন্ধু")+(d.username?" (@"+d.username+")":""); }catch(e){}
+  box.innerHTML="";
+  const div=document.createElement("div"); div.className="msg";
+  div.innerHTML="<b>"+esc(label)+"</b><p>"+esc(uid)+"</p>";
+  const b=document.createElement("button"); b.className="small"; b.textContent="➕ গ্রুপে Add";
+  b.onclick=()=>{ if(!grpSelected.find(u=>u.uid===uid)) grpSelected.push({uid,label});
+    renderSelected(); alert(label+" add হয়েছে ✅ আরও search করে add করো, তারপর গ্রুপ বানাও"); };
+  div.appendChild(b); box.appendChild(div);
+};
+
+// ---------- Language (default English) ----------
+const I18N = {
+"নাম গোপন রেখে মনের কথা বলো 💌":{en:"Say it anonymously 💌",hi:"बिना नाम बताए दिल की बात कहो 💌",ur:"نام چھپا کر دل کی بات کہو 💌",ar:"قل ما في قلبك دون اسم 💌",es:"Di lo que sientes en anonimato 💌"},
+"হোম":{en:"Home",hi:"होम",ur:"ہوم",ar:"الرئيسية",es:"Inicio"},
+"ইনবক্স":{en:"Inbox",hi:"इनबॉक्स",ur:"ان باکس",ar:"الوارد",es:"Bandeja"},
+"চ্যাট":{en:"Chat",hi:"चैट",ur:"چیٹ",ar:"الدردشة",es:"Chat"},
+"পোল":{en:"Polls",hi:"पोल",ur:"پول",ar:"استطلاعات",es:"Encuestas"},
+"গ্রুপ":{en:"Groups",hi:"ग्रुप",ur:"گروپس",ar:"المجموعات",es:"Grupos"},
+"সেটিংস":{en:"Settings",hi:"सेटिंग्स",ur:"ترتیبات",ar:"الإعدادات",es:"Ajustes"},
+"⚙️ সেটিংস":{en:"⚙️ Settings",hi:"⚙️ सेटिंग्स",ur:"⚙️ ترتیبات",ar:"⚙️ الإعدادات",es:"⚙️ Ajustes"},
+"তোমার লিংক 🔗":{en:"Your Link 🔗",hi:"आपका लिंक 🔗",ur:"آپ کا لنک 🔗",ar:"رابطك 🔗",es:"Tu enlace 🔗"},
+"কপি করো":{en:"Copy",hi:"कॉपी करो",ur:"کاپی کرو",ar:"نسخ",es:"Copiar"},
+"লিংকটা ইনস্টাগ্রামে বায়োতে বা স্টোরিতে দাও।":{en:"Put this link in your Instagram bio or story.",hi:"इस लिंक को Instagram bio या story में लगाओ।",ur:"یہ لنک Instagram bio یا story میں لگاؤ۔",ar:"ضع هذا الرابط في بايو أو ستوري إنستغرام.",es:"Pon este enlace en tu bio o historia de Instagram."},
+"📥 তোমার মেসেজ":{en:"📥 Your Messages",hi:"📥 आपके संदेश",ur:"📥 آپ کے پیغامات",ar:"📥 رسائلك",es:"📥 Tus mensajes"},
+"🌍 গ্লোবাল চ্যাট":{en:"🌍 Global Chat",hi:"🌍 ग्लोबल चैट",ur:"🌍 گلوبل چیٹ",ar:"🌍 الدردشة العامة",es:"🌍 Chat global"},
+"পাঠাও":{en:"Send",hi:"भेजो",ur:"بھیجو",ar:"إرسال",es:"Enviar"},
+"পাঠাও 💌":{en:"Send 💌",hi:"भेजो 💌",ur:"بھیجو 💌",ar:"إرسال 💌",es:"Enviar 💌"},
+"মেসেজ পাঠাও":{en:"Send a message",hi:"संदेश भेजो",ur:"پیغام بھیجو",ar:"أرسل رسالة",es:"Enviar un mensaje"},
+"🗳️ নতুন পোল":{en:"🗳️ New Poll",hi:"🗳️ नया पोल",ur:"🗳️ نیا پول",ar:"🗳️ استطلاع جديد",es:"🗳️ Nueva encuesta"},
+"পোল বানাও":{en:"Create Poll",hi:"पोल बनाओ",ur:"پول بناؤ",ar:"إنشاء استطلاع",es:"Crear encuesta"},
+"👥 নতুন গ্রুপ":{en:"👥 New Group",hi:"👥 नया ग्रुप",ur:"👥 نیا گروپ",ar:"👥 مجموعة جديدة",es:"👥 Nuevo grupo"},
+"গ্রুপ বানাও":{en:"Create Group",hi:"ग्रुप बनाओ",ur:"گروپ بناؤ",ar:"إنشاء مجموعة",es:"Crear grupo"},
+"আমার গ্রুপ":{en:"My Groups",hi:"मेरे ग्रुप",ur:"میرے گروپس",ar:"مجموعاتي",es:"Mis grupos"},
+"📨 আমন্ত্রণ":{en:"📨 Invitations",hi:"📨 आमंत्रण",ur:"📨 دعوتیں",ar:"📨 الدعوات",es:"📨 Invitaciones"},
+"সেভ করো":{en:"Save",hi:"सेव करो",ur:"محفوظ کرو",ar:"حفظ",es:"Guardar"},
+"থিম বেছে নাও":{en:"Choose a theme",hi:"थीम चुनो",ur:"تھیم چنو",ar:"اختر المظهر",es:"Elige un tema"},
+"💎 সাবস্ক্রিপশন":{en:"💎 Subscription",hi:"💎 सब्सक्रिप्शन",ur:"💎 سبسکرپشن",ar:"💎 الاشتراك",es:"💎 Suscripción"},
+"জমা দাও":{en:"Submit",hi:"जमा करो",ur:"جمع کرو",ar:"إرسال",es:"Enviar"},
+"আইডি কপি করো":{en:"Copy ID",hi:"ID कॉपी करो",ur:"ID کاپی کرو",ar:"نسخ المعرف",es:"Copiar ID"},
+"সবার ঘর":{en:"Everyone",hi:"सबके लिए",ur:"سب کے لیے",ar:"للجميع",es:"Para todos"},
+"ঢাকা":{en:"Dhaka",hi:"ढाका",ur:"ڈھاکہ",ar:"دكا",es:"Daca"},
+"চট্টগ্রাম":{en:"Chattogram",hi:"चटगाँव",ur:"چٹاگانگ",ar:"شيتاغونغ",es:"Chattogram"},
+"সিলেট":{en:"Sylhet",hi:"सिलहट",ur:"سلہٹ",ar:"سيلهيت",es:"Sylhet"},
+"অন্য এলাকা":{en:"Other areas",hi:"अन्य क्षेत्र",ur:"دیگر علاقے",ar:"مناطق أخرى",es:"Otras zonas"},
+};
+function applyLang(lang){
+  localStorage.setItem("lang", lang);
+  document.documentElement.lang = lang;
+  document.documentElement.dir = (lang==="ur"||lang==="ar") ? "rtl" : "ltr";
+  const walk=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes=[]; while(walk.nextNode()) nodes.push(walk.currentNode);
+  nodes.forEach(n=>{
+    if(!n.__bn) n.__bn=n.nodeValue;
+    const key=n.__bn.trim();
+    if(I18N[key]) n.nodeValue = n.__bn.replace(key, lang==="bn" ? key : (I18N[key][lang]||I18N[key].en));
+  });
+  const sel=$("langPick"); if(sel) sel.value=lang;
+}
+applyLang(localStorage.getItem("lang") || "en");
+if($("langPick")) $("langPick").onchange=(e)=>applyLang(e.target.value);
+
+// ---------- Wallpaper themes ----------
+function setBg(src){
+  if(src){ document.body.style.backgroundImage=`linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.25)),url(${src})`; document.body.classList.add("has-bg"); }
+  else { document.body.style.backgroundImage=""; document.body.classList.remove("has-bg"); }
+  localStorage.setItem("bg",src||"");
+}
+setBg(localStorage.getItem("bg")||"");
+document.querySelectorAll("[data-bg-pick]").forEach(b=>b.onclick=()=>setBg(b.dataset.bgPick));

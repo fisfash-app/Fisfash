@@ -2,23 +2,20 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="logo.png">
+<meta name="theme-color" content="#f4529b">
 <title>ফিসফাস</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<span class="deco" style="top:60px;left:8px">🌹</span>
-<span class="deco" style="top:120px;right:8px">🐼</span>
-<span class="deco" style="top:300px;left:6px">🐻</span>
-<span class="deco" style="top:420px;right:6px">🐻‍❄️</span>
-<span class="deco" style="top:560px;left:10px">🌸</span>
-<header>🌸 ফিসফাস 🐻</header>
+<header><div class="app-title"><img src="logo.png" alt="" style="width:44px;height:44px;border-radius:12px;vertical-align:-12px;margin-right:8px">ফিসফাস</div><div class="app-sub">নাম গোপন রেখে মনের কথা বলো 💌</div></header>
 
 <!-- পাঠানোর পেজ: লিংকে ক্লিক করলে এটা দেখাবে -->
 <div id="sendPage" class="page">
   <div class="card">
     <h3 id="toName">মেসেজ পাঠাও</h3>
-    <p style="font-size:14px">⚠️ মনে রেখো: প্রাপক সাবস্ক্রিপশন নিলে তোমার নাম দেখতে পারে। নাম গোপন রাখতে চাইলে নিচের গোপন অপশনটা নাও।</p>
+    <p class="hint">⚠️ মনে রেখো: প্রাপক সাবস্ক্রিপশন নিলে তোমার নাম দেখতে পারে। নাম গোপন রাখতে চাইলে নিচের গোপন অপশনটা নাও।</p>
     <input id="senderName" placeholder="তোমার নাম বা ডাকনাম">
     <textarea id="msgText" rows="4" placeholder="তোমার প্রশ্ন বা কথা লেখো"></textarea>
     <select id="animPick">
@@ -29,7 +26,7 @@
       <option value="panda">🐼 পান্ডা এল</option>
       <option value="hearts">💗 হৃদয়</option>
     </select>
-    <label><input type="checkbox" id="hideMe" style="width:auto"> আমার নাম গোপন রাখব (গোপন সাবস্ক্রিপশন লাগবে)</label>
+    <label class="check"><input type="checkbox" id="hideMe"> আমার নাম গোপন রাখব (গোপন সাবস্ক্রিপশন লাগবে)</label>
     <button id="sendBtn">পাঠাও 💌</button>
   </div>
 </div>
@@ -41,12 +38,12 @@
       <h3>তোমার লিংক 🔗</h3>
       <input id="myLink" readonly>
       <button id="copyBtn">কপি করো</button>
-      <p style="font-size:14px">লিংকটা ইনস্টাগ্রামে বায়োতে বা স্টোরিতে দাও।</p>
+      <p class="hint">লিংকটা ইনস্টাগ্রামে বায়োতে বা স্টোরিতে দাও।</p>
     </div>
   </div>
 
   <div id="inboxPage" class="page">
-    <div class="card"><h3>📥 তোমার মেসেজ</h3><div id="inboxList"></div></div>
+    <div class="card"><h3>📥 তোমার মেসেজ</h3><div id="inboxList"><div class="empty">💌 এখনো কোনো মেসেজ আসেনি<br>তোমার লিংকটা শেয়ার করো!</div></div></div>
   </div>
 
   <div id="pollPage" class="page">
@@ -55,14 +52,14 @@
       <input id="pollQ" placeholder="যেমন: কে সবচেয়ে ভালো ছেলে?">
       <button id="pollMake">পোল বানাও</button>
     </div>
-    <div id="pollList"></div>
+    <div id="pollList"><div class="card"><div class="empty">🗳️ এখনো কোনো পোল নেই<br>উপরে প্রথম পোলটা বানাও!</div></div></div>
   </div>
 
   <div id="chatPage" class="page">
     <div class="card">
       <h3>🌍 গ্লোবাল চ্যাট</h3>
       <select id="room"><option value="global">সবার ঘর</option><option value="dhaka">ঢাকা</option><option value="ctg">চট্টগ্রাম</option><option value="sylhet">সিলেট</option><option value="other">অন্য এলাকা</option></select>
-      <div id="chatList" style="max-height:50vh;overflow:auto"></div>
+      <div id="chatList" style="max-height:50vh;overflow:auto"><div class="empty">🌍 চ্যাট লোড হচ্ছে...</div></div>
       <input id="chatText" placeholder="কিছু লেখো...">
       <button id="chatSend">পাঠাও</button>
     </div>
@@ -71,33 +68,69 @@
   <div id="setPage" class="page">
     <div class="card">
       <h3>⚙️ সেটিংস</h3>
+      <label class="hint">আমার আইডি (গ্রুপে যোগ দিতে এটা শেয়ার করো)</label>
+      <input id="myId" readonly placeholder="আইডি লোড হচ্ছে...">
+      <button id="copyIdBtn">আইডি কপি করো</button>
+      <label class="hint">ইউজারনেম (@ দিয়ে, ইনস্টাগ্রামের মতো সবার আলাদা — এক নাম দুজন নিতে পারবে না)</label>
+      <input id="username" placeholder="@griffith_07" autocapitalize="none" autocomplete="off" spellcheck="false">
+      <p class="hint" id="usernameHint">৩–২০ অক্ষর: ছোট হাতের ইংরেজি, সংখ্যা, _ আর . ব্যবহার করা যাবে।</p>
       <input id="nick" placeholder="তোমার ডাকনাম">
       <div id="avatarRow"></div>
       <input type="file" id="avatarFile" accept="image/*">
       <button id="saveProfile">সেভ করো</button>
-      <button id="themeBtn">🌙 ডার্ক / ☀️ লাইট মোড</button>
+      <p class="hint">🌐 Language / ভাষা</p>
+      <select id="langPick">
+        <option value="en">English (Default)</option>
+        <option value="bn">বাংলা (Bangla)</option>
+        <option value="hi">हिन्दी (Hindi)</option>
+        <option value="ur">اردو (Urdu)</option>
+        <option value="ar">العربية (Arabic)</option>
+        <option value="es">Español (Spanish)</option>
+      </select>
+      <p class="hint">থিম বেছে নাও</p>
+      <div id="themeRow">
+        <button class="small" data-theme-pick="mono">⚫ Black &amp; White</button>
+        <button class="small" data-theme-pick="pink">🌸 Pinkish</button>
+        <button class="small" data-theme-pick="lavender">💜 Lavender</button>
+        <button class="small" data-theme-pick="mint">🌿 Mint</button>
+        <button class="small" data-theme-pick="dark">🌙 Dark</button>
+      </div>
+      <p class="hint">🖼️ Wallpaper Theme</p>
+      <div id="bgRow">
+        <button class="small" data-bg-pick="">None</button>
+        <button class="small" data-bg-pick="themes/griffith.jpg">🖤 Griffith</button>
+        <button class="small" data-bg-pick="themes/skeleton.jpg">💀 Skeleton</button>
+        <button class="small" data-bg-pick="themes/knight.jpg">⚔️ Knight</button>
+        <button class="small" data-bg-pick="themes/sky.jpg">☁️ Sky</button>
+        <button class="small" data-bg-pick="themes/pinkblack.jpg">🖤 Pink Black</button>
+        <button class="small" data-bg-pick="themes/pinkred.jpg">❤️ Pink Red</button>
+      </div>
     </div>
     <div class="card">
       <h3>💎 সাবস্ক্রিপশন</h3>
       <p>প্রেরক ১০ টাকা (১ মাস): নাম পুরো গোপন।<br>প্রাপক ৫০ টাকা (১ মাস): প্রেরকের নাম দেখা ও রিপ্লাই।</p>
       <p>বিকাশ বা নগদে সেন্ড মানি করো:</p>
-      <img class="qr" src="bkash.png" alt="বিকাশ কিউআর">
-      <img class="qr" src="nagad.png" alt="নগদ কিউআর">
+      <p class="hint" style="text-align:center"><b>বিকাশ</b></p><img class="qr" src="bkash.png" alt="বিকাশ কিউআর" onerror="this.onerror=null;this.src='qr-placeholder.png'">
+      <p class="hint" style="text-align:center"><b>নগদ</b></p><img class="qr" src="nagad.png" alt="নগদ কিউআর" onerror="this.onerror=null;this.src='qr-placeholder.png'">
       <select id="planPick"><option value="sender10">প্রেরক ১০ টাকা</option><option value="receiver50">প্রাপক ৫০ টাকা</option></select>
       <input id="trxId" placeholder="ট্রানজেকশন আইডি লেখো">
       <button id="subBtn">জমা দাও</button>
-      <p style="font-size:13px">অ্যাডমিন যাচাই করলে সাবস্ক্রিপশন চালু হবে।</p>
+      <p class="hint">অ্যাডমিন যাচাই করলে সাবস্ক্রিপশন চালু হবে।</p>
     </div>
   </div>
   <div id="groupPage" class="page">
   <div class="card">
     <h3>👥 নতুন গ্রুপ</h3>
     <input id="grpName" placeholder="গ্রুপের নাম">
-    <textarea id="grpIds" rows="3" placeholder="আরও কমপক্ষে দুজনের আইডি, কমা বা স্পেস দিয়ে আলাদা করে"></textarea>
+    <input id="grpSearch" placeholder="🔍 UID বা @username দিয়ে search করো">
+    <button id="grpSearchBtn">🔍 Search</button>
+    <div id="grpSearchResult"></div>
+    <div id="grpSelected"></div>
+    <textarea id="grpIds" rows="3" placeholder="আরও কমপক্ষে দুজনের ইউজারনেম (@name) বা আইডি, কমা বা স্পেস দিয়ে আলাদা করে"></textarea>
     <button id="grpMake">গ্রুপ বানাও</button>
   </div>
-  <div class="card"><h3>📨 আমন্ত্রণ</h3><div id="grpInvites"></div></div>
-  <div class="card"><h3>আমার গ্রুপ</h3><div id="grpList"></div></div>
+  <div class="card"><h3>📨 আমন্ত্রণ</h3><div id="grpInvites"><div class="empty">📨 কোনো আমন্ত্রণ নেই</div></div></div>
+  <div class="card"><h3>আমার গ্রুপ</h3><div id="grpList"><div class="empty">👥 এখনো কোনো গ্রুপ নেই</div></div></div>
   <div class="card" id="grpChatBox" style="display:none">
     <h3 id="grpTitle"></h3>
     <div id="grpMsgs" style="max-height:45vh;overflow:auto"></div>
@@ -106,12 +139,12 @@
   </div>
 </div>
   <nav>
-    <button data-p="homePage" class="on">🏠</button>
-    <button data-p="inboxPage">💌</button>
-    <button data-p="pollPage">🗳️</button>
-    <button data-p="chatPage">🌍</button>
-    <button data-p="setPage">⚙️</button>
-<button data-p="groupPage">👥</button>
+    <button data-p="homePage" class="on"><span class="nav-icon">🏠</span><span class="nav-label">হোম</span></button>
+    <button data-p="inboxPage"><span class="nav-icon">💌</span><span class="nav-label">ইনবক্স</span></button>
+    <button data-p="pollPage"><span class="nav-icon">🗳️</span><span class="nav-label">পোল</span></button>
+    <button data-p="chatPage"><span class="nav-icon">🌍</span><span class="nav-label">চ্যাট</span></button>
+    <button data-p="setPage"><span class="nav-icon">⚙️</span><span class="nav-label">সেটিংস</span></button>
+    <button data-p="groupPage"><span class="nav-icon">👥</span><span class="nav-label">গ্রুপ</span></button>
   </nav>
 </div>
 
