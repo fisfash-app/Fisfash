@@ -16,7 +16,7 @@ const db = getFirestore(app);
 
 const $ = (id) => document.getElementById(id);
 const AVATARS = ["👤","✨","🌙","⭐","💬","🖤","🤍","🌸"];
-const ADMIN_UID = ""; // পরে এখানে তোমার ইউআইডি বসাবে
+const ADMIN_UID = "SN4wl3d23SbpqaoN5406NnRKlga2"; // Griffith (admin)
 let me = null;      // আমার uid
 let myProfile = {}; // আমার প্রোফাইল
 let targetUid = null; // লিংকের মানুষটার আসল uid (ইউজারনেম হলেও)
@@ -233,7 +233,8 @@ function loadInbox(){
         b.onclick = () => reply(m); div.appendChild(b);
       }
       box.appendChild(div);
-      if (!seen.includes(m.id)) { seen.push(m.id); if (!played) { played = true; play(m.anim); } }
+      if (!seen.includes(m.id)) { seen.push(m.id); if (!played) { played = true; play(m.anim); }
+        if (window.Notification && Notification.permission==="granted") new Notification("ফিসফাস 💌",{body:"নতুন anonymous মেসেজ আসছে!"}); }
     });
     localStorage.setItem("seen", JSON.stringify(seen.slice(-300)));
   });
@@ -572,3 +573,24 @@ function setBg(src){
 }
 setBg(localStorage.getItem("bg")||"");
 document.querySelectorAll("[data-bg-pick]").forEach(b=>b.onclick=()=>setBg(b.dataset.bgPick));
+
+// ---------- Share + Notification permission + first username ----------
+if($("shareBtn")) $("shareBtn").onclick=async()=>{
+  const url=$("myLink").value;
+  if(navigator.share){ try{ await navigator.share({title:"ফিসফাস",text:"আমাকে anonymous মেসেজ পাঠাও 💌",url}); }catch(e){} }
+  else { await navigator.clipboard.writeText(url); alert("কপি হয়েছে 🔗"); }
+};
+if(window.Notification && Notification.permission==="default"){
+  const nb=document.createElement("button"); nb.className="small"; nb.textContent="🔔 নতুন মেসেজের notification চালু করো";
+  nb.onclick=async()=>{ await Notification.requestPermission(); nb.remove(); };
+  const card=document.querySelector("#inboxPage .card"); if(card) card.appendChild(nb);
+}
+setTimeout(()=>{
+  if(myProfile && !myProfile.username && !localStorage.getItem("askedUsername")){
+    localStorage.setItem("askedUsername","1");
+    if(confirm("তোমার @username বানাও — তাহলে তোমার লিংক হবে ?u=@তোমারনাম। এখন বানাবে?")){
+      document.querySelector('[data-p="setPage"]')?.click();
+      setTimeout(()=>$("username")?.focus(),300);
+    }
+  }
+},2500);
