@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, EmailAuthProvider, linkWithCredential, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, EmailAuthProvider, linkWithCredential, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, collection, query, where, orderBy, limit, onSnapshot, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -165,10 +165,11 @@ async function openSendPage(){
   if (!t.exists()) return;
   const d = t.data();
   $("toName").textContent = (d.nick || "") + (d.username ? " (@" + d.username + ")" : "") + " কে মেসেজ পাঠাও 💌";
-  $("sendPage").classList.add("on");
+  $("sendPage").classList.add("on"); if($("mainApp")) $("mainApp").style.display="none";
 }
 $("sendBtn").onclick = async () => {
   const text = $("msgText").value.trim();
+  if (!targetUid) return alert("This link is not valid");
   if (!text) return alert("কিছু লেখো");
   let hidden = $("hideMe").checked;
   if (hidden) {
@@ -180,7 +181,7 @@ $("sendBtn").onclick = async () => {
     }
   }
   await addDoc(collection(db, "messages"), {
-    to: targetUid || target, from: me, fromName: $("senderName").value.trim() || "অজানা",
+    to: targetUid, from: me, fromName: $("senderName").value.trim() || "অজানা",
     text, anim: $("animPick").value, hidden, createdAt: serverTimestamp()
   });
   play($("animPick").value);
@@ -192,7 +193,7 @@ $("sendBtn").onclick = async () => {
 export { db, auth, me, myProfile, play, $, doc, getDoc, setDoc, addDoc, updateDoc, collection, query, where, orderBy, limit, onSnapshot, serverTimestamp, ADMIN_UID, AVATARS };
 import { arrayUnion, arrayRemove, increment, deleteDoc, Timestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-const esc = (s) => { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; };
+const esc = (s) => { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML.replace(/"/g,"&quot;"); };
 let isRecvSub = false;
 let room = "global";
 let unsubChat = null;
@@ -224,7 +225,7 @@ function loadInbox(){
       const ib=document.createElement("button"); ib.className="small"; ib.textContent="📸 Reply to Instagram";
       ib.onclick=()=>makeReplyImage(m); div.appendChild(ib);
       const rb=document.createElement("button"); rb.className="small"; rb.textContent="🚩 Report";
-      rb.onclick=async()=>{ await addDoc(collection(db,"reports"),{msgId:m.id,from:m.from,reporter:me,text:m.text,createdAt:serverTimestamp()}); alert("Report গেছে 🚩"); };
+      rb.onclick=async()=>{ await addDoc(collection(db,"reports"),{msgId:m.id,uid:m.from,by:me,text:m.text,createdAt:serverTimestamp()}); alert("Report গেছে 🚩"); };
       div.appendChild(rb);
       const bb=document.createElement("button"); bb.className="small"; bb.textContent="🚫 Block";
       bb.onclick=()=>{ const bl=JSON.parse(localStorage.getItem("blocked")||"[]"); bl.push(m.from); localStorage.setItem("blocked",JSON.stringify(bl)); div.remove(); alert("Block করা হয়েছে 🚫"); };
@@ -297,7 +298,7 @@ function loadChat(){
       if (blocked().includes(m.uid)) return;
       const div = document.createElement("div"); div.className = "msg" + (m.uid === me ? " mine" : "");
       const pic = m.photo ? `<img src="${m.photo}" width="28" height="28" style="border-radius:50%">` : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
-      div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
+      div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") && /^https:\/\/[a-z0-9.-]*giphy\.com\//.test(m.text.slice(4)) ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
       if (m.uid !== me) {
         const r = document.createElement("button"); r.className = "small"; r.textContent = "রিপোর্ট";
         r.onclick = async () => { await addDoc(collection(db, "reports"), { room, msgId: x.id, text: m.text, by: me, uid: m.uid, createdAt: serverTimestamp() }); alert("রিপোর্ট গেছে"); };
@@ -342,7 +343,7 @@ $("subBtn").onclick = async () => {
 
 // ---------- তোমার অ্যাডমিন অনুমোদন ----------
 function loadAdmin(){
-  const box = document.createElement("div"); box.className = "card"; box.innerHTML = "<h3>👑 অ্যাডমিন: পেমেন্ট</h3><div id=\"payList\"></div>";
+  const box = document.createElement("div"); box.className = "card"; box.innerHTML = "<h3>👑 Admin Panel</h3><p id=\"adminStats\"></p><h4>💎 Payments</h4><div id=\"payList\"></div><h4>🚩 Reports</h4><div id=\"repList\"></div><h4>👥 Users</h4><div id=\"userList\"></div>";
   $("setPage").appendChild(box);
   onSnapshot(query(collection(db, "payments"), where("status", "==", "pending")), (snap) => {
     const list = $("payList"); list.innerHTML = "";
@@ -357,6 +358,26 @@ function loadAdmin(){
       };
       row.appendChild(ok); list.appendChild(row);
     });
+    if(snap.size && Notification.permission==="granted") new Notification("Fisfash 💎",{body:snap.size+" subscription payment waiting"});
+  });
+  onSnapshot(collection(db,"users"),(snap)=>{
+    const st=$("adminStats"); if(st) st.textContent="Total users: "+snap.size;
+    const list=$("userList"); if(!list) return; list.innerHTML="";
+    snap.docs.forEach(x=>{ const u=x.data(); const row=document.createElement("div"); row.className="msg";
+      row.innerHTML=`<b>@${esc(u.username||"-")}</b> ${esc(u.nick||"")} ${u.banned?"🚫 banned":""}`;
+      if(x.id!==me){ const b=document.createElement("button"); b.className="small"; b.textContent=u.banned?"Unban":"Ban ID";
+        b.onclick=()=>updateDoc(doc(db,"users",x.id),{banned:!u.banned}); row.appendChild(b); }
+      list.appendChild(row); });
+  });
+  onSnapshot(collection(db,"reports"),(snap)=>{
+    const list=$("repList"); if(!list) return; list.innerHTML=snap.size?"":"No reports";
+    snap.docs.forEach(x=>{ const r=x.data(); const row=document.createElement("div"); row.className="msg";
+      row.innerHTML=`<p>${esc(r.text||"")}</p><small>by ${esc(r.by||"")} · reported ${esc(r.uid||"")}</small>`;
+      const ban=document.createElement("button"); ban.className="small"; ban.textContent="Ban reported ID";
+      ban.onclick=()=>r.uid&&updateDoc(doc(db,"users",r.uid),{banned:true});
+      const del=document.createElement("button"); del.className="small"; del.textContent="Dismiss";
+      del.onclick=()=>deleteDoc(doc(db,"reports",x.id));
+      row.appendChild(ban); row.appendChild(del); list.appendChild(row); });
   });
 }
 
@@ -447,7 +468,7 @@ function openGroup(groupId, groupName){
         const pic = m.photo
           ? `<img src="${m.photo}" width="28" height="28" style="border-radius:50%">`
           : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
-        div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
+        div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") && /^https:\/\/[a-z0-9.-]*giphy\.com\//.test(m.text.slice(4)) ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
         box.appendChild(div);
       });
       box.scrollTop = box.scrollHeight;
@@ -742,7 +763,7 @@ if($("authLogout")) $("authLogout").onclick=async()=>{
 // ---------- Login gate: Gmail + @username fixed ID ----------
 function gateCheck(){
   const u=auth.currentUser; const g=$("loginGate"); if(!g) return;
-  g.style.display = (!u || u.isAnonymous) ? "block" : "none";
+  g.style.display = ((!u || u.isAnonymous) && !target) ? "block" : "none";
 }
 setInterval(gateCheck,800);
 async function claimUsername(uid,name){
@@ -760,6 +781,9 @@ if($("gateSignup")) $("gateSignup").onclick=async()=>{
   const email=$("gateEmail").value.trim(), pass=$("gatePass").value, name=$("gateUser").value;
   if(!/@gmail\.com$/i.test(email)) return alert("Use a Gmail address");
   if(pass.length<6) return alert("Password: 6+ characters");
+  if(!validUsername(cleanUsername(name))) return alert("Username: 3-20 chars, lowercase/numbers/_/.");
+  const taken=await getDoc(doc(db,"usernames",cleanUsername(name)));
+  if(taken.exists() && taken.data().uid!==me) return alert("@"+cleanUsername(name)+" is already taken");
   try{
     let cred;
     if(auth.currentUser && auth.currentUser.isAnonymous){
@@ -773,4 +797,13 @@ if($("gateSignup")) $("gateSignup").onclick=async()=>{
 if($("gateLogin")) $("gateLogin").onclick=async()=>{
   try{ await signInWithEmailAndPassword(auth,$("gateEmail").value.trim(),$("gatePass").value); location.reload(); }
   catch(e){ alert("Login failed: "+(e.code||e.message)); }
+};
+
+setInterval(()=>{ if(myProfile.banned){ document.body.innerHTML="<div style='padding:60px 24px;text-align:center'><h2>🚫 Account banned</h2><p>Contact admin.</p></div>"; } },1500);
+
+if($("gateForgot")) $("gateForgot").onclick=async()=>{
+  const email=$("gateEmail").value.trim();
+  if(!email) return alert("Write your Gmail first");
+  try{ await sendPasswordResetEmail(auth,email); alert("Password reset email sent 📧"); }
+  catch(e){ alert(e.code||e.message); }
 };
