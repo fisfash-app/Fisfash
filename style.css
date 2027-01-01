@@ -152,3 +152,10 @@ body.has-bg .card{background:color-mix(in srgb,var(--card) 88%,transparent);back
 header{border-radius:0 0 30px 30px}
 button{border-radius:16px}
 input,textarea,select{border-radius:14px;border-width:1.5px}
+
+.sendRow{display:flex;gap:8px;align-items:center}
+.sendRow input{flex:1;margin:0;border-radius:999px}
+.iconBtn{width:46px;height:46px;min-height:46px;padding:0;margin:0;border-radius:50%;flex:0 0 auto;font-size:15px}
+#gifBox{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+#gifBox img{width:100%;height:90px;object-fit:cover;border-radius:12px;cursor:pointer}
+.msg img.gif{max-width:220px;width:100%;border-radius:16px;display:block;margin-top:6px}

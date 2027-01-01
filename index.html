@@ -9,6 +9,19 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="loginGate" style="display:none;position:fixed;inset:0;z-index:200;background:var(--bg);padding:40px 22px;overflow:auto">
+  <div style="max-width:420px;margin:8vh auto;text-align:center">
+    <img src="logo.png" style="width:84px;height:84px;border-radius:22px">
+    <h2 style="margin:14px 0 4px">Fisfash</h2>
+    <p class="hint">Log in with your Gmail to continue</p>
+    <input id="gateUser" placeholder="@username (new account)" autocapitalize="none">
+    <input id="gateEmail" type="email" placeholder="Gmail">
+    <input id="gatePass" type="password" placeholder="Password">
+    <button id="gateLogin" style="width:100%">Log in</button>
+    <button id="gateSignup" class="small" style="width:100%">Create new account</button>
+    <p class="hint">Your @username is your fixed ID.</p>
+  </div>
+</div>
 <header><div class="app-title"><img src="logo.png" alt="" style="width:44px;height:44px;border-radius:12px;vertical-align:-12px;margin-right:8px">ফিসফাস</div><div class="app-sub">নাম গোপন রেখে মনের কথা বলো 💌</div></header>
 
 <!-- পাঠানোর পেজ: লিংকে ক্লিক করলে এটা দেখাবে -->
@@ -61,8 +74,8 @@
       <h3>🌍 গ্লোবাল চ্যাট</h3>
       <select id="room"><option value="global">সবার ঘর</option><option value="dhaka">ঢাকা</option><option value="ctg">চট্টগ্রাম</option><option value="sylhet">সিলেট</option><option value="other">অন্য এলাকা</option></select>
       <div id="chatList" style="max-height:50vh;overflow:auto"><div class="empty">🌍 চ্যাট লোড হচ্ছে...</div></div>
-      <input id="chatText" placeholder="কিছু লেখো...">
-      <button id="chatSend">পাঠাও</button>
+      <div class="sendRow"><button id="gifBtn" class="iconBtn">GIF</button><input id="chatText" placeholder="Message..."><button id="chatSend" class="iconBtn">➤</button></div>
+      <div id="gifBox" style="display:none"></div>
     </div>
   </div>
 
@@ -79,6 +92,13 @@
       <div id="avatarRow"></div>
       <input type="file" id="avatarFile" accept="image/*">
       <button id="saveProfile">সেভ করো</button>
+      <p class="hint">🔐 Account (keep your ID forever)</p>
+      <input id="authEmail" type="email" placeholder="Email">
+      <input id="authPass" type="password" placeholder="Password">
+      <button id="authSave" class="small">Save my account</button>
+      <button id="authLogin" class="small">Log in</button>
+      <button id="authLogout" class="small">Log out</button>
+      <p class="hint" id="authState"></p>
       <p class="hint">🌐 Language / ভাষা</p>
       <select id="langPick">
         <option value="en">English (Default)</option>
@@ -109,11 +129,11 @@
     </div>
     <div class="card">
       <h3>💎 সাবস্ক্রিপশন</h3>
-      <p>প্রেরক ১০ টাকা (১ মাস): নাম পুরো গোপন।<br>প্রাপক ৫০ টাকা (১ মাস): প্রেরকের নাম দেখা ও রিপ্লাই।</p>
+      <p>Become a premium sender — 20 TK (1 month): name fully hidden.<br>Receiver 50 TK (1 month): See normal sender messages.</p>
       <p>বিকাশ বা নগদে সেন্ড মানি করো:</p>
       <p class="hint" style="text-align:center"><b>বিকাশ</b></p><img class="qr" src="bkash.png" alt="বিকাশ কিউআর" onerror="this.onerror=null;this.src='qr-placeholder.png'">
       <p class="hint" style="text-align:center"><b>নগদ</b></p><img class="qr" src="nagad.png" alt="নগদ কিউআর" onerror="this.onerror=null;this.src='qr-placeholder.png'">
-      <select id="planPick"><option value="sender10">প্রেরক ১০ টাকা</option><option value="receiver50">প্রাপক ৫০ টাকা</option></select>
+      <select id="planPick"><option value="sender10">Become a premium sender — 20 TK</option><option value="receiver50">Receiver 50 TK — See normal sender messages</option></select>
       <input id="trxId" placeholder="ট্রানজেকশন আইডি লেখো">
       <button id="subBtn">জমা দাও</button>
       <p class="hint">অ্যাডমিন যাচাই করলে সাবস্ক্রিপশন চালু হবে।</p>
@@ -135,8 +155,7 @@
   <div class="card" id="grpChatBox" style="display:none">
     <h3 id="grpTitle"></h3>
     <div id="grpMsgs" style="max-height:45vh;overflow:auto"></div>
-    <input id="grpText" placeholder="লেখো...">
-    <button id="grpSend">পাঠাও</button>
+    <div class="sendRow"><input id="grpText" placeholder="Message..."><button id="grpSend" class="iconBtn">➤</button></div>
   </div>
 </div>
   <nav>

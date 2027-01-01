@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, EmailAuthProvider, linkWithCredential, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, collection, query, where, orderBy, limit, onSnapshot, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -12,6 +12,7 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+setPersistence(auth, browserLocalPersistence).catch(()=>{});
 const db = getFirestore(app);
 
 const $ = (id) => document.getElementById(id);
@@ -174,7 +175,7 @@ $("sendBtn").onclick = async () => {
     const s = await getDoc(doc(db, "users", me));
     const until = s.data().senderUntil;
     if (!until || until.toMillis() < Date.now()) {
-      alert("নাম গোপন রাখতে প্রেরক সাবস্ক্রিপশন (১০ টাকা) লাগবে। সেটিংস থেকে নাও।");
+      alert("Become a premium sender (20 TK) to keep your name hidden. Get it from Settings.");
       return;
     }
   }
@@ -296,7 +297,7 @@ function loadChat(){
       if (blocked().includes(m.uid)) return;
       const div = document.createElement("div"); div.className = "msg" + (m.uid === me ? " mine" : "");
       const pic = m.photo ? `<img src="${m.photo}" width="28" height="28" style="border-radius:50%">` : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
-      div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b><p>${esc(m.text)}</p>`;
+      div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
       if (m.uid !== me) {
         const r = document.createElement("button"); r.className = "small"; r.textContent = "রিপোর্ট";
         r.onclick = async () => { await addDoc(collection(db, "reports"), { room, msgId: x.id, text: m.text, by: me, uid: m.uid, createdAt: serverTimestamp() }); alert("রিপোর্ট গেছে"); };
@@ -446,7 +447,7 @@ function openGroup(groupId, groupName){
         const pic = m.photo
           ? `<img src="${m.photo}" width="28" height="28" style="border-radius:50%">`
           : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
-        div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b><p>${esc(m.text)}</p>`;
+        div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
         box.appendChild(div);
       });
       box.scrollTop = box.scrollHeight;
@@ -657,8 +658,8 @@ const PHRASES=[
 ["উপরে প্রথম পোলটা বানাও!","Create the first poll above!"],["চ্যাট লোড হচ্ছে...","Loading chat..."],
 ["অ্যাডমিন যাচাই করলে সাবস্ক্রিপশন চালু হবে।","Subscription activates after admin verification."],
 ["বিকাশ বা নগদে সেন্ড মানি করো:","Send money via bKash or Nagad:"],
-["প্রেরক ১০ টাকা (১ মাস): নাম পুরো গোপন।","Sender 10 TK (1 month): name fully hidden."],
-["প্রাপক ৫০ টাকা (১ মাস): প্রেরকের নাম দেখা ও রিপ্লাই।","Receiver 50 TK (1 month): see sender name and reply."],
+["প্রেরক ১০ টাকা (১ মাস): নাম পুরো গোপন।","Become a premium sender — 20 TK (1 month): name fully hidden."],
+["প্রাপক ৫০ টাকা (১ মাস): প্রেরকের নাম দেখা ও রিপ্লাই।","Receiver 50 TK (1 month): See normal sender messages."],
 ["প্রেরক ১০ টাকা","Sender 10 TK"],["প্রাপক ৫০ টাকা","Receiver 50 TK"],
 ["আমার নাম গোপন রাখব (গোপন সাবস্ক্রিপশন লাগবে)","Keep my name hidden (hidden subscription needed)"],
 ["মনে রেখো: প্রাপক সাবস্ক্রিপশন নিলে তোমার নাম দেখতে পারে। নাম গোপন রাখতে চাইলে নিচের গোপন অপশনটা নাও।","Remember: if the receiver has a subscription they can see your name. Use the hidden option below to stay hidden."],
@@ -695,3 +696,81 @@ PHRASES.push(
 ["আইডি লোড হচ্ছে...","Loading ID..."],["তোমার ডাকনাম","Your nickname"],["ট্রানজেকশন আইডি লেখো","Write transaction ID"],
 ["ভালো ছেলে","best boy"],["কে সবচেয়ে","Who is the most"]);
 trNode(document.body);
+
+// ---------- GIF picker (global chat) ----------
+if($("gifBtn")) $("gifBtn").onclick=async()=>{
+  const box=$("gifBox");
+  if(box.style.display!=="none"){ box.style.display="none"; return; }
+  box.style.display="grid"; box.innerHTML="Loading GIFs...";
+  try{
+    const q=prompt("Search GIF","funny")||"funny";
+    const r=await fetch("https://api.giphy.com/v1/gifs/search?api_key=dc6zaTOxFJmzC&limit=12&q="+encodeURIComponent(q));
+    const j=await r.json(); box.innerHTML="";
+    (j.data||[]).forEach(g=>{
+      const url=g.images.fixed_height.url;
+      const im=document.createElement("img"); im.src=g.images.fixed_height_small.url;
+      im.onclick=async()=>{ await sendChat("gif:"+url); box.style.display="none"; };
+      box.appendChild(im);
+    });
+    if(!box.children.length) box.innerHTML="No GIF found";
+  }catch(e){ box.innerHTML="GIF load failed"; }
+};
+
+// ---------- Permanent account + logout ----------
+function authUI(){
+  const el=$("authState"); if(!el||!auth.currentUser) return;
+  el.textContent = auth.currentUser.isAnonymous ? "Guest ID — save your account so it never resets" : "Logged in: "+(auth.currentUser.email||"");
+}
+setInterval(authUI,2000);
+if($("authSave")) $("authSave").onclick=async()=>{
+  const email=$("authEmail").value.trim(), pass=$("authPass").value;
+  if(!email||pass.length<6) return alert("Email and a password of 6+ characters needed");
+  try{ await linkWithCredential(auth.currentUser, EmailAuthProvider.credential(email,pass));
+    alert("Account saved ✅ Your ID will never reset"); authUI();
+  }catch(e){ alert("Could not save: "+(e.code||e.message)); }
+};
+if($("authLogin")) $("authLogin").onclick=async()=>{
+  try{ await signInWithEmailAndPassword(auth,$("authEmail").value.trim(),$("authPass").value);
+    alert("Logged in ✅"); location.reload();
+  }catch(e){ alert("Login failed: "+(e.code||e.message)); }
+};
+if($("authLogout")) $("authLogout").onclick=async()=>{
+  if(!confirm("Log out?")) return;
+  await signOut(auth); localStorage.removeItem("askedUsername"); location.reload();
+};
+
+// ---------- Login gate: Gmail + @username fixed ID ----------
+function gateCheck(){
+  const u=auth.currentUser; const g=$("loginGate"); if(!g) return;
+  g.style.display = (!u || u.isAnonymous) ? "block" : "none";
+}
+setInterval(gateCheck,800);
+async function claimUsername(uid,name){
+  const wanted=cleanUsername(name);
+  if(!validUsername(wanted)) throw new Error("Username: 3-20 chars, lowercase/numbers/_/.");
+  await runTransaction(db, async(tx)=>{
+    const ref=doc(db,"usernames",wanted); const snap=await tx.get(ref);
+    if(snap.exists() && snap.data().uid!==uid) throw new Error("@"+wanted+" is already taken");
+    tx.set(ref,{uid,createdAt:serverTimestamp()});
+    tx.set(doc(db,"users",uid),{username:wanted},{merge:true});
+  });
+  return wanted;
+}
+if($("gateSignup")) $("gateSignup").onclick=async()=>{
+  const email=$("gateEmail").value.trim(), pass=$("gatePass").value, name=$("gateUser").value;
+  if(!/@gmail\.com$/i.test(email)) return alert("Use a Gmail address");
+  if(pass.length<6) return alert("Password: 6+ characters");
+  try{
+    let cred;
+    if(auth.currentUser && auth.currentUser.isAnonymous){
+      try{ cred=await linkWithCredential(auth.currentUser,EmailAuthProvider.credential(email,pass)); }
+      catch(e){ cred=await createUserWithEmailAndPassword(auth,email,pass); }
+    } else cred=await createUserWithEmailAndPassword(auth,email,pass);
+    await claimUsername(cred.user.uid,name);
+    alert("Account created ✅ Your ID: @"+cleanUsername(name)); location.reload();
+  }catch(e){ alert(e.message||e.code); }
+};
+if($("gateLogin")) $("gateLogin").onclick=async()=>{
+  try{ await signInWithEmailAndPassword(auth,$("gateEmail").value.trim(),$("gatePass").value); location.reload(); }
+  catch(e){ alert("Login failed: "+(e.code||e.message)); }
+};
