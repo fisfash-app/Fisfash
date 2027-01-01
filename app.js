@@ -220,7 +220,7 @@ function loadInbox(){
       const hb=document.createElement("button"); hb.className="small"; hb.textContent="💡 Hint";
       hb.onclick=()=>{ if(isRecvSub){ const n=m.fromName||"অজানা"; alert("💡 Hint: নাম শুরু '"+n[0]+"' দিয়ে, নামে "+n.length+"টা অক্ষর"); } else alert("🔒 Hint দেখতে সাবস্ক্রিপশন লাগবে"); };
       div.appendChild(hb);
-      const ib=document.createElement("button"); ib.className="small"; ib.textContent="🖼️ Reply ছবি";
+      const ib=document.createElement("button"); ib.className="small"; ib.textContent="📸 Reply to Instagram";
       ib.onclick=()=>makeReplyImage(m); div.appendChild(ib);
       const rb=document.createElement("button"); rb.className="small"; rb.textContent="🚩 Report";
       rb.onclick=async()=>{ await addDoc(collection(db,"reports"),{msgId:m.id,from:m.from,reporter:me,text:m.text,createdAt:serverTimestamp()}); alert("Report গেছে 🚩"); };
@@ -486,8 +486,15 @@ function makeReplyImage(m){
   x.fillStyle="#fff"; x.font="bold 56px sans-serif"; wrap(replyText,1150);
   x.font="44px sans-serif"; x.fillText("আমাকে anonymous মেসেজ পাঠাও 👇",540,1650);
   x.fillText("fisfash-ec549.web.app",540,1740);
-  const a2=document.createElement("a"); a2.download="fisfash-reply.png"; a2.href=c.toDataURL("image/png"); a2.click();
-  alert("ছবি download হয়েছে 🖼️ Instagram story-তে দাও");
+  c.toBlob(async(blob)=>{
+    const file=new File([blob],"fisfash-reply.png",{type:"image/png"});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file],title:"Fisfash",text:"Send me an anonymous message 💌 "+$("myLink").value}); return; }catch(e){}
+    }
+    const a2=document.createElement("a"); a2.download="fisfash-reply.png"; a2.href=URL.createObjectURL(blob); a2.click();
+    alert("Image downloaded 📸 Opening Instagram — add it to your Story");
+    setTimeout(()=>{ location.href="instagram://story-camera"; },600);
+  },"image/png");
 }
 // ---------- UID / @username Search (গ্রুপে add) ----------
 let grpSelected=[];
