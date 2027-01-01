@@ -204,7 +204,7 @@ window.startMain = async function(){
   const d = s.data() || {};
   isRecvSub = !!(d.receiverUntil && d.receiverUntil.toMillis() > Date.now());
   loadInbox(); loadPolls(); loadChat(); buildLocationBtn(); loadGroups();
-  if (me === ADMIN_UID && ADMIN_UID) loadAdmin();
+  checkAdmin();
 };
 
 // ---------- ইনবক্স ----------
@@ -337,19 +337,19 @@ function buildLocationBtn(){
 // ---------- সাবস্ক্রিপশন জমা ----------
 $("subBtn").onclick = async () => {
   const trx = $("trxId").value.trim(); if (trx.length < 6) return alert("সঠিক ট্রানজেকশন আইডি দাও");
-  await addDoc(collection(db, "payments"), { uid: me, plan: $("planPick").value, trx, status: "pending", createdAt: serverTimestamp() });
+  await addDoc(collection(db, "payments"), { uid: me, username: myProfile.username||null, nick: myProfile.nick||null, amount: $("planPick").value==="sender10"?20:50, plan: $("planPick").value, trx, status: "pending", createdAt: serverTimestamp() });
   $("trxId").value = ""; alert("জমা হয়েছে। যাচাইয়ের পর চালু হবে 💎");
 };
 
 // ---------- তোমার অ্যাডমিন অনুমোদন ----------
 function loadAdmin(){
-  const box = document.createElement("div"); box.className = "card"; box.innerHTML = "<h3>👑 Admin Panel</h3><p id=\"adminStats\"></p><h4>💎 Payments</h4><div id=\"payList\"></div><h4>🚩 Reports</h4><div id=\"repList\"></div><h4>👥 Users</h4><div id=\"userList\"></div>";
+  const box = document.createElement("div"); box.className = "card"; box.innerHTML = "<h3>👑 Admin Panel</h3><input id=\"grantEmail\" placeholder=\"Gmail to give admin power\"><button id=\"grantBtn\" class=\"small\">👑 Give admin power</button><div id=\"adminList\"></div><p id=\"adminStats\"></p><h4>💎 Payments</h4><div id=\"payList\"></div><h4>🚩 Reports</h4><div id=\"repList\"></div><h4>👥 Users</h4><div id=\"userList\"></div>";
   $("setPage").appendChild(box);
   onSnapshot(query(collection(db, "payments"), where("status", "==", "pending")), (snap) => {
     const list = $("payList"); list.innerHTML = "";
     snap.docs.forEach((x) => {
       const p = x.data(); const row = document.createElement("div"); row.className = "msg";
-      row.innerHTML = `${esc(p.plan)} — ${esc(p.trx)} `;
+      row.innerHTML = `<b>@${esc(p.username||"-")}</b> ${esc(p.amount||(p.plan==="sender10"?20:50))} TK (${esc(p.plan)}) — Trx ${esc(p.trx)} `;
       const ok = document.createElement("button"); ok.className = "small"; ok.textContent = "✅ অনুমোদন";
       ok.onclick = async () => {
         const field = p.plan === "sender10" ? "senderUntil" : "receiverUntil";
@@ -360,11 +360,21 @@ function loadAdmin(){
     });
     if(snap.size && Notification.permission==="granted") new Notification("Fisfash 💎",{body:snap.size+" subscription payment waiting"});
   });
+  $("grantBtn").onclick=async()=>{ const em=$("grantEmail").value.trim().toLowerCase();
+    if(!em.includes("@")) return alert("Write a Gmail");
+    await setDoc(doc(db,"admins",em),{grantedBy:auth.currentUser.email,createdAt:serverTimestamp()});
+    alert("👑 Admin power given to "+em); $("grantEmail").value=""; };
+  onSnapshot(collection(db,"admins"),(snap)=>{ const el=$("adminList"); if(el) el.innerHTML=snap.docs.map(x=>"<p class=\"hint\">👑 "+esc(x.id)+"</p>").join(""); });
   onSnapshot(collection(db,"users"),(snap)=>{
     const st=$("adminStats"); if(st) st.textContent="Total users: "+snap.size;
     const list=$("userList"); if(!list) return; list.innerHTML="";
     snap.docs.forEach(x=>{ const u=x.data(); const row=document.createElement("div"); row.className="msg";
       row.innerHTML=`<b>@${esc(u.username||"-")}</b> ${esc(u.nick||"")} ${u.banned?"🚫 banned":""}`;
+      const sel=document.createElement("select"); sel.innerHTML='<option value="1">1 month</option><option value="2">2 months</option><option value="3">3 months</option><option value="4">4 months</option><option value="6">6 months</option><option value="12">12 months</option>';
+      const gift=document.createElement("button"); gift.className="small"; gift.textContent="🎁 Give subscription";
+      gift.onclick=async()=>{ const m=Number(sel.value); const until=Timestamp.fromMillis(Date.now()+m*30*24*3600*1000);
+        await updateDoc(doc(db,"users",x.id),{receiverUntil:until,senderUntil:until}); alert("🎁 "+m+" month given to @"+(u.username||x.id)); };
+      row.appendChild(sel); row.appendChild(gift);
       if(x.id!==me){ const b=document.createElement("button"); b.className="small"; b.textContent=u.banned?"Unban":"Ban ID";
         b.onclick=()=>updateDoc(doc(db,"users",x.id),{banned:!u.banned}); row.appendChild(b); }
       list.appendChild(row); });
@@ -828,3 +838,11 @@ if($("gateForgot")) $("gateForgot").onclick=async()=>{
 
 if($("showSignup")) $("showSignup").onclick=()=>{ $("loginView").style.display="none"; $("signupView").style.display="block"; };
 if($("showLogin")) $("showLogin").onclick=()=>{ $("signupView").style.display="none"; $("loginView").style.display="block"; };
+
+async function checkAdmin(){
+  const email=auth.currentUser&&auth.currentUser.email;
+  let ok = me===ADMIN_UID || email==="shajibmd729@gmail.com";
+  if(!ok && email){ try{ ok=(await getDoc(doc(db,"admins",email))).exists(); }catch(e){} }
+  window.isAdminUser=ok;
+  if(ok) loadAdmin();
+}
