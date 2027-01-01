@@ -719,22 +719,31 @@ PHRASES.push(
 trNode(document.body);
 
 // ---------- GIF picker (global chat) ----------
-if($("gifBtn")) $("gifBtn").onclick=async()=>{
-  const box=$("gifBox");
-  if(box.style.display!=="none"){ box.style.display="none"; return; }
-  box.style.display="grid"; box.innerHTML="Loading GIFs...";
+async function loadGifs(q){
+  const box=$("gifGrid")||$("gifBox"); box.innerHTML="Loading GIFs...";
   try{
-    const q=prompt("Search GIF","funny")||"funny";
-    const r=await fetch("https://api.giphy.com/v1/gifs/search?api_key=dc6zaTOxFJmzC&limit=12&q="+encodeURIComponent(q));
-    const j=await r.json(); box.innerHTML="";
+    const url=q? "https://api.giphy.com/v1/gifs/search?api_key=dc6zaTOxFJmzC&limit=24&q="+encodeURIComponent(q)
+               : "https://api.giphy.com/v1/gifs/trending?api_key=dc6zaTOxFJmzC&limit=24";
+    const r=await fetch(url); const j=await r.json(); box.innerHTML="";
     (j.data||[]).forEach(g=>{
-      const url=g.images.fixed_height.url;
-      const im=document.createElement("img"); im.src=g.images.fixed_height_small.url;
-      im.onclick=async()=>{ await sendChat("gif:"+url); box.style.display="none"; };
+      const im=document.createElement("img"); im.src=g.images.fixed_height_small.url; im.loading="lazy";
+      im.onclick=async()=>{ await sendChat("gif:"+g.images.fixed_height.url);  $("gifBox").style.display="none"; };
       box.appendChild(im);
     });
     if(!box.children.length) box.innerHTML="No GIF found";
   }catch(e){ box.innerHTML="GIF load failed"; }
+}
+if($("gifBtn")) $("gifBtn").onclick=()=>{
+  const box=$("gifBox");
+  if(box.style.display!=="none"){ box.style.display="none"; return; }
+  box.style.display="block";
+  box.innerHTML='<div class="sendRow"><input id="gifSearch" placeholder="Search GIF..."><button id="gifGo" class="iconBtn">🔍</button></div><div id="gifCats"></div><div id="gifGrid"></div>';
+  const cats=["Trending","Funny","Love","Sad","Angry","Dance","Cat","Anime","Celebrate","Wow"];
+  cats.forEach(c=>{ const b=document.createElement("button"); b.className="small"; b.textContent=c;
+    b.onclick=()=>loadGifs(c==="Trending"?"":c); $("gifCats").appendChild(b); });
+  $("gifGo").onclick=()=>loadGifs($("gifSearch").value.trim());
+  const grid=$("gifGrid"); grid.style.cssText="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px";
+  box.id="gifBox"; loadGifs("");
 };
 
 // ---------- Permanent account + logout ----------
@@ -773,12 +782,12 @@ async function claimUsername(uid,name){
     const ref=doc(db,"usernames",wanted); const snap=await tx.get(ref);
     if(snap.exists() && snap.data().uid!==uid) throw new Error("@"+wanted+" is already taken");
     tx.set(ref,{uid,createdAt:serverTimestamp()});
-    tx.set(doc(db,"users",uid),{username:wanted},{merge:true});
+    tx.set(doc(db,"users",uid),{username:wanted,email:(auth.currentUser&&auth.currentUser.email)||null},{merge:true});
   });
   return wanted;
 }
 if($("gateSignup")) $("gateSignup").onclick=async()=>{
-  const email=$("gateEmail").value.trim(), pass=$("gatePass").value, name=$("gateUser").value;
+  const email=$("suEmail").value.trim(), pass=$("suPass").value, name=$("gateUser").value;
   if(!/@gmail\.com$/i.test(email)) return alert("Use a Gmail address");
   if(pass.length<6) return alert("Password: 6+ characters");
   if(!validUsername(cleanUsername(name))) return alert("Username: 3-20 chars, lowercase/numbers/_/.");
@@ -795,8 +804,17 @@ if($("gateSignup")) $("gateSignup").onclick=async()=>{
   }catch(e){ alert(e.message||e.code); }
 };
 if($("gateLogin")) $("gateLogin").onclick=async()=>{
-  try{ await signInWithEmailAndPassword(auth,$("gateEmail").value.trim(),$("gatePass").value); location.reload(); }
-  catch(e){ alert("Login failed: "+(e.code||e.message)); }
+  let id=$("gateEmail").value.trim();
+  try{
+    if(!id.includes("@")||id.startsWith("@")){
+      const snap=await getDoc(doc(db,"usernames",cleanUsername(id)));
+      if(!snap.exists()) return alert("Username not found");
+      const u=await getDoc(doc(db,"users",snap.data().uid));
+      id=u.data()&&u.data().email;
+      if(!id) return alert("Log in with Gmail for this account");
+    }
+    await signInWithEmailAndPassword(auth,id,$("gatePass").value); location.reload();
+  }catch(e){ alert("Login failed: "+(e.code||e.message)); }
 };
 
 setInterval(()=>{ if(myProfile.banned){ document.body.innerHTML="<div style='padding:60px 24px;text-align:center'><h2>🚫 Account banned</h2><p>Contact admin.</p></div>"; } },1500);
@@ -807,3 +825,6 @@ if($("gateForgot")) $("gateForgot").onclick=async()=>{
   try{ await sendPasswordResetEmail(auth,email); alert("Password reset email sent 📧"); }
   catch(e){ alert(e.code||e.message); }
 };
+
+if($("showSignup")) $("showSignup").onclick=()=>{ $("loginView").style.display="none"; $("signupView").style.display="block"; };
+if($("showLogin")) $("showLogin").onclick=()=>{ $("signupView").style.display="none"; $("loginView").style.display="block"; };

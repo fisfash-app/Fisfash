@@ -13,14 +13,24 @@
   <div style="max-width:420px;margin:8vh auto;text-align:center">
     <img src="logo.png" style="width:84px;height:84px;border-radius:22px">
     <h2 style="margin:14px 0 4px">Fisfash</h2>
-    <p class="hint">Log in with your Gmail to continue</p>
-    <input id="gateUser" placeholder="@username (new account)" autocapitalize="none">
-    <input id="gateEmail" type="email" placeholder="Gmail">
-    <input id="gatePass" type="password" placeholder="Password">
-    <button id="gateLogin" style="width:100%">Log in</button>
-    <button id="gateSignup" class="small" style="width:100%">Create new account</button>
-    <button id="gateForgot" class="small" style="width:100%">Forgot password?</button>
-    <p class="hint">Your @username is your fixed ID.</p>
+    <div id="loginView">
+      <p class="hint">Log in to continue</p>
+      <input id="gateEmail" placeholder="Gmail or @username" autocapitalize="none">
+      <input id="gatePass" type="password" placeholder="Password">
+      <button id="gateLogin" style="width:100%">Log in</button>
+      <button id="gateForgot" class="small" style="width:100%">Forgot password?</button>
+      <p class="hint">New here?</p>
+      <button id="showSignup" class="small" style="width:100%">Create account</button>
+    </div>
+    <div id="signupView" style="display:none">
+      <p class="hint">Create your account</p>
+      <input id="gateUser" placeholder="@username" autocapitalize="none">
+      <input id="suEmail" type="email" placeholder="Gmail">
+      <input id="suPass" type="password" placeholder="Password">
+      <button id="gateSignup" style="width:100%">Create account</button>
+      <button id="showLogin" class="small" style="width:100%">← Back to Log in</button>
+      <p class="hint">Your @username is your fixed ID.</p>
+    </div>
   </div>
 </div>
 <header><div class="app-title"><img src="logo.png" alt="" style="width:44px;height:44px;border-radius:12px;vertical-align:-12px;margin-right:8px">ফিসফাস</div><div class="app-sub">নাম গোপন রেখে মনের কথা বলো 💌</div></header>
