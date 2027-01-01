@@ -594,3 +594,91 @@ setTimeout(()=>{
     }
   }
 },2500);
+// ---------- Full English default: translate dynamic Bengali strings ----------
+const PHRASES=[
+["🔒 Hint দেখতে সাবস্ক্রিপশন লাগবে","🔒 Subscription needed to see the hint"],
+["🔒 নাম দেখতে সাবস্ক্রিপশন লাগবে","🔒 Subscription needed to see the name"],
+["💡 Hint: নাম শুরু '","💡 Hint: name starts with '"],
+["' দিয়ে, নামে ","', name has "],
+["টা অক্ষর"," letters"],
+["সেভ হয়েছে 🌸","Saved 🌸"],[" তোমার ইউজারনেম: @"," Your username: @"],
+["কপি হয়েছে 🔗","Copied 🔗"],["পাঠানো হয়েছে 💌","Sent 💌"],["রিপ্লাই গেছে 💌","Reply sent 💌"],
+["আগে মেসেজ লেখো 💌","Write a message first 💌"],["নিজেকে মেসেজ পাঠানো যাবে না 😄","You cannot message yourself 😄"],
+["এই ইউজার পাওয়া যায়নি","User not found"],[" কে মেসেজ পাঠাও 💌"," — send a message 💌"],
+["অজানা","Unknown"],["বন্ধু","Friend"],["🙈 গোপন","🙈 Hidden"],
+["↩️ রিপ্লাই","↩️ Reply"],["🖼️ Reply ছবি","🖼️ Reply Image"],
+["Report গেছে 🚩","Report sent 🚩"],["Block করা হয়েছে 🚫","Blocked 🚫"],
+["তোমার রিপ্লাই লেখো","Write your reply"],["ছবিতে তোমার reply লেখো","Write your reply on the image"],
+["ছবি download হয়েছে 🖼️ Instagram story-তে দাও","Image downloaded 🖼️ Post it on your Instagram story"],
+["আমাকে anonymous মেসেজ পাঠাও 👇","Send me an anonymous message 👇"],
+["আমাকে anonymous মেসেজ পাঠাও 💌","Send me an anonymous message 💌"],
+["🌸 ফিসফাস 💌","🌸 Fisfash 💌"],["ফিসফাস","Fisfash"],
+["নতুন anonymous মেসেজ আসছে!","New anonymous message!"],
+["🔔 নতুন মেসেজের notification চালু করো","🔔 Turn on new-message notifications"],
+["তোমার @username বানাও — তাহলে তোমার লিংক হবে ?u=@তোমারনাম। এখন বানাবে?","Create your @username so your link becomes ?u=@yourname. Create now?"],
+["ইউজারনেম ঠিক না। ৩–২০ অক্ষর, ছোট হাতের ইংরেজি/সংখ্যা/_/. দাও, যেমন @griffith_07","Invalid username. Use 3-20 chars: lowercase letters/numbers/_/. e.g. @griffith_07"],
+[" নামটা অন্য কেউ আগেই নিয়েছে। আলাদা নাম দাও।"," is already taken. Choose a different name."],
+["ইউজারনেম সেভ হয়নি। Firestore rules-এ usernames collection allow আছে কিনা দেখো।","Username not saved. Check Firestore rules allow the usernames collection."],
+["গ্রুপের নাম লেখো 👥","Write a group name 👥"],
+["আরও কমপক্ষে দুজনের সঠিক ইউজারনেম (@name) বা আইডি দাও","Add at least two valid usernames (@name) or IDs"],
+["গ্রুপ বানানো হয়েছে 👥 আমন্ত্রণ পাঠানো হয়েছে 💌","Group created 👥 Invitations sent 💌"],
+["আগে একটা গ্রুপ খুলো 👥","Open a group first 👥"],
+["UID বা @username লেখো","Write a UID or @username"],["খুঁজতেছি... 🔍","Searching... 🔍"],
+["❌ পাওয়া যায়নি। UID/@username ঠিক আছে কিনা দেখো","❌ Not found. Check the UID/@username"],
+["এটা তুমি নিজেই 😄","That is you 😄"],["➕ গ্রুপে Add","➕ Add to Group"],
+[" add হয়েছে ✅ আরও search করে add করো, তারপর গ্রুপ বানাও"," added ✅ Search and add more, then create the group"],
+["<b>✅ Add করা:</b> ","<b>✅ Added:</b> "],
+["✅ যোগ দাও","✅ Join"],["❌ না","❌ No"],["✅ অনুমোদন","✅ Approve"],
+["👑 অ্যাডমিন: পেমেন্ট","👑 Admin: Payments"],
+["সঠিক ট্রানজেকশন আইডি দাও","Enter a valid transaction ID"],
+["জমা হয়েছে। যাচাইয়ের পর চালু হবে 💎","Submitted. It will activate after verification 💎"],
+["কাকে নমিনেট করবে?","Who will you nominate?"],["➕ নমিনেট করো","➕ Nominate"],["ভোট","Vote"],
+["📍 আমার লোকেশন শেয়ার করো","📍 Share my location"],
+["তোমার বর্তমান লোকেশন এই চ্যাটে সবাই দেখতে পাবে। শেয়ার করবে?","Everyone in this chat will see your current location. Share?"],
+["লোকেশনের অনুমতি পাওয়া যায়নি","Location permission not granted"],
+["অ্যানিমেশন: birds, bear, roses, flowers, panda, hearts","Animation: birds, bear, roses, flowers, panda, hearts"],
+["নাম গোপন রাখব","Keep my name hidden"],["গোপন","Hidden"],
+["সাবস্ক্রিপশন","Subscription"],["ইনবক্স","Inbox"],["সেটিংস","Settings"],["গ্রুপ","Group"],["চ্যাট","Chat"],["পোল","Poll"],["হোম","Home"],
+["পাঠাও","Send"],["কপি করো","Copy"],["সেভ করো","Save"],["জমা দাও","Submit"],
+["তোমার লিংক","Your Link"],["আমার আইডি","My ID"],["আমার গ্রুপ","My Groups"],["আমন্ত্রণ","Invitations"],
+["নতুন গ্রুপ","New Group"],["নতুন পোল","New Poll"],["গ্লোবাল চ্যাট","Global Chat"],["তোমার মেসেজ","Your Messages"],
+["থিম বেছে নাও","Choose a theme"],["বিকাশ","bKash"],["নগদ","Nagad"],["ঢাকা","Dhaka"],["চট্টগ্রাম","Chattogram"],["সিলেট","Sylhet"],["অন্য এলাকা","Other areas"],["সবার ঘর","Everyone"],
+["নাম গোপন রেখে মনের কথা বলো","Say it anonymously"],
+["লিংকটা ইনস্টাগ্রামে বায়োতে বা স্টোরিতে দাও।","Put this link in your Instagram bio or story."],
+["এখনো কোনো মেসেজ আসেনি","No messages yet"],["তোমার লিংকটা শেয়ার করো!","Share your link!"],
+["এখনো কোনো গ্রুপ নেই","No groups yet"],["কোনো আমন্ত্রণ নেই","No invitations"],["এখনো কোনো পোল নেই","No polls yet"],
+["উপরে প্রথম পোলটা বানাও!","Create the first poll above!"],["চ্যাট লোড হচ্ছে...","Loading chat..."],
+["অ্যাডমিন যাচাই করলে সাবস্ক্রিপশন চালু হবে।","Subscription activates after admin verification."],
+["বিকাশ বা নগদে সেন্ড মানি করো:","Send money via bKash or Nagad:"],
+["প্রেরক ১০ টাকা (১ মাস): নাম পুরো গোপন।","Sender 10 TK (1 month): name fully hidden."],
+["প্রাপক ৫০ টাকা (১ মাস): প্রেরকের নাম দেখা ও রিপ্লাই।","Receiver 50 TK (1 month): see sender name and reply."],
+["প্রেরক ১০ টাকা","Sender 10 TK"],["প্রাপক ৫০ টাকা","Receiver 50 TK"],
+["আমার নাম গোপন রাখব (গোপন সাবস্ক্রিপশন লাগবে)","Keep my name hidden (hidden subscription needed)"],
+["মনে রেখো: প্রাপক সাবস্ক্রিপশন নিলে তোমার নাম দেখতে পারে। নাম গোপন রাখতে চাইলে নিচের গোপন অপশনটা নাও।","Remember: if the receiver has a subscription they can see your name. Use the hidden option below to stay hidden."],
+["ইউজারনেম (@ দিয়ে, ইনস্টাগ্রামের মতো সবার আলাদা — এক নাম দুজন নিতে পারবে না)","Username (with @, unique like Instagram — no two people can take the same name)"],
+["৩–২০ অক্ষর: ছোট হাতের ইংরেজি, সংখ্যা, _ আর . ব্যবহার করা যাবে।","3-20 chars: lowercase letters, numbers, _ and . allowed."],
+["আমার আইডি (গ্রুপে যোগ দিতে এটা শেয়ার করো)","My ID (share this to join groups)"],
+["আইডি কপি করো","Copy ID"],["মেসেজ পাঠাও","Send a message"],["পোল বানাও","Create Poll"],["গ্রুপ বানাও","Create Group"],
+["পাখির ঝাঁক","Birds"],["ভাল্লুকের উঁকি","Bear"],["গোলাপের পাপড়ি","Rose petals"],["ফুলের বৃষ্টি","Flower rain"],["পান্ডা এল","Panda"],["হৃদয়","Hearts"],
+["লেখো...","Write..."],["গ্রুপের নাম","Group name"],
+["আরও কমপক্ষে দুজনের ইউজারনেম (@name) বা আইডি, কমা বা স্পেস দিয়ে আলাদা করে","At least two usernames (@name) or IDs, separated by comma or space"],
+["🔍 UID বা @username দিয়ে search করো","🔍 Search by UID or @username"],
+];
+function trText(s){
+  if(typeof s!=="string") return s;
+  if((localStorage.getItem("lang")||"en")==="bn") return s;
+  let out=s;
+  for(const [bn,en] of PHRASES) out=out.split(bn).join(en);
+  return out;
+}
+const _alert=window.alert.bind(window), _prompt=window.prompt.bind(window), _confirm=window.confirm.bind(window);
+window.alert=(m)=>_alert(trText(String(m)));
+window.prompt=(m,d)=>_prompt(trText(String(m)),d);
+window.confirm=(m)=>_confirm(trText(String(m)));
+function trNode(n){
+  if(n.nodeType===3){ const t=trText(n.nodeValue); if(t!==n.nodeValue) n.nodeValue=t; }
+  if(n.nodeType===1){ ["placeholder","title"].forEach(at=>{ if(n.getAttribute&&n.getAttribute(at)) n.setAttribute(at,trText(n.getAttribute(at))); });
+    n.childNodes.forEach(trNode); }
+}
+trNode(document.body);
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(trNode))).observe(document.body,{childList:true,subtree:true});
