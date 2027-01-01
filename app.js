@@ -682,3 +682,9 @@ function trNode(n){
 }
 trNode(document.body);
 new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(trNode))).observe(document.body,{childList:true,subtree:true});
+PHRASES.push(
+["তোমার নাম বা ডাকনাম","Your name or nickname"],["তোমার প্রশ্ন বা কথা লেখো","Write your question or message"],
+["যেমন: কে সবচেয়ে ভালো ছেলে?","e.g. Who is the best boy?"],["কিছু লেখো...","Write something..."],
+["আইডি লোড হচ্ছে...","Loading ID..."],["তোমার ডাকনাম","Your nickname"],["ট্রানজেকশন আইডি লেখো","Write transaction ID"],
+["ভালো ছেলে","best boy"],["কে সবচেয়ে","Who is the most"]);
+trNode(document.body);
