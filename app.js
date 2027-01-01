@@ -88,7 +88,7 @@ const params = new URLSearchParams(location.search);
 const target = params.get("u"); // কারো লিংকে ঢুকলে
 
 onAuthStateChanged(auth, async (user) => {
-  if (!user) { await signInAnonymously(auth); return; }
+  if (!user) { if (target) { await signInAnonymously(auth); } return; }
   me = user.uid;
   const snap = await getDoc(doc(db, "users", me));
   if (!snap.exists()) {
@@ -298,7 +298,7 @@ function loadChat(){
       if (blocked().includes(m.uid)) return;
       const div = document.createElement("div"); div.className = "msg" + (m.uid === me ? " mine" : "");
       const pic = m.photo ? `<img src="${m.photo}" width="28" height="28" style="border-radius:50%">` : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
-      div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") && /^https:\/\/[a-z0-9.-]*giphy\.com\//.test(m.text.slice(4)) ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
+      div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") && /^https:\/\/[a-z0-9.-]*(giphy|tenor)\.com\//.test(m.text.slice(4)) ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
       if (m.uid !== me) {
         const r = document.createElement("button"); r.className = "small"; r.textContent = "রিপোর্ট";
         r.onclick = async () => { await addDoc(collection(db, "reports"), { room, msgId: x.id, text: m.text, by: me, uid: m.uid, createdAt: serverTimestamp() }); alert("রিপোর্ট গেছে"); };
@@ -478,7 +478,7 @@ function openGroup(groupId, groupName){
         const pic = m.photo
           ? `<img src="${m.photo}" width="28" height="28" style="border-radius:50%">`
           : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
-        div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") && /^https:\/\/[a-z0-9.-]*giphy\.com\//.test(m.text.slice(4)) ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
+        div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") && /^https:\/\/[a-z0-9.-]*(giphy|tenor)\.com\//.test(m.text.slice(4)) ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
         box.appendChild(div);
       });
       box.scrollTop = box.scrollHeight;
@@ -533,9 +533,8 @@ function makeReplyImage(m){
     if(navigator.canShare && navigator.canShare({files:[file]})){
       try{ await navigator.share({files:[file],title:"Fisfash",text:"Send me an anonymous message 💌 "+$("myLink").value}); return; }catch(e){}
     }
-    const a2=document.createElement("a"); a2.download="fisfash-reply.png"; a2.href=URL.createObjectURL(blob); a2.click();
-    alert("Image downloaded 📸 Opening Instagram — add it to your Story");
-    setTimeout(()=>{ location.href="instagram://story-camera"; },600);
+    if(navigator.share){ try{ await navigator.share({files:[file],title:"Fisfash"}); return; }catch(e){} }
+    alert("Tap Share and choose Instagram Story 📸");
   },"image/png");
 }
 // ---------- UID / @username Search (গ্রুপে add) ----------
@@ -742,12 +741,11 @@ trNode(document.body);
 async function loadGifs(q){
   const box=$("gifGrid")||$("gifBox"); box.innerHTML="Loading GIFs...";
   try{
-    const url=q? "https://api.giphy.com/v1/gifs/search?api_key=dc6zaTOxFJmzC&limit=24&q="+encodeURIComponent(q)
-               : "https://api.giphy.com/v1/gifs/trending?api_key=dc6zaTOxFJmzC&limit=24";
+    const url="https://tenor.googleapis.com/v2/"+(q?"search?q="+encodeURIComponent(q)+"&":"featured?")+"key=AIzaSyAyimkuYQYF_FXVALexPuGQctUWRURdCYQ&limit=24&media_filter=gif,tinygif";
     const r=await fetch(url); const j=await r.json(); box.innerHTML="";
-    (j.data||[]).forEach(g=>{
-      const im=document.createElement("img"); im.src=g.images.fixed_height_small.url; im.loading="lazy";
-      im.onclick=async()=>{ await sendChat("gif:"+g.images.fixed_height.url);  $("gifBox").style.display="none"; };
+    (j.results||[]).forEach(g=>{
+      const im=document.createElement("img"); im.src=g.media_formats.tinygif.url; im.loading="lazy";
+      im.onclick=async()=>{ await sendChat("gif:"+g.media_formats.gif.url);  $("gifBox").style.display="none"; };
       box.appendChild(im);
     });
     if(!box.children.length) box.innerHTML="No GIF found";
@@ -857,7 +855,8 @@ async function checkAdmin(){
   if(ok) loadAdmin();
 }
 
-if($("sendLogin")) $("sendLogin").onclick=()=>{ location.href=location.pathname; };
+if($("sendLogin")) $("sendLogin").onclick=()=>{ sessionStorage.setItem("wantLogin","1"); location.href=location.pathname; };
 if($("sendSignup")) $("sendSignup").onclick=()=>{ sessionStorage.setItem("wantSignup","1"); location.href=location.pathname; };
+if(sessionStorage.getItem("wantLogin")){ sessionStorage.removeItem("wantLogin"); const g=$("loginGate"); if(g) g.style.display="flex"; }
 if(sessionStorage.getItem("wantSignup")){ sessionStorage.removeItem("wantSignup");
   setTimeout(()=>{ if($("showSignup")) $("showSignup").click(); },900); }
