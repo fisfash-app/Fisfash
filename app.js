@@ -181,7 +181,7 @@ $("sendBtn").onclick = async () => {
     }
   }
   await addDoc(collection(db, "messages"), {
-    to: targetUid, from: me, fromName: $("senderName").value.trim() || "অজানা",
+    to: targetUid, from: me, fromName: hidden ? "🙈 Hidden" : ($("senderName").value.trim() || "অজানা"),
     text, anim: $("animPick").value, hidden, createdAt: serverTimestamp()
   });
   play($("animPick").value);
@@ -297,12 +297,12 @@ function loadChat(){
       const m = x.data();
       if (blocked().includes(m.uid)) return;
       const div = document.createElement("div"); div.className = "msg" + (m.uid === me ? " mine" : "");
-      const pic = m.photo ? `<img src="${m.photo}" width="28" height="28" style="border-radius:50%">` : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
+      const pic = m.photo ? `<img src="${esc(m.photo)}" width="28" height="28" style="border-radius:50%">` : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
       div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") && /^https:\/\/[a-z0-9.-]*(giphy|tenor)\.com\//.test(m.text.slice(4)) ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
       if (m.uid !== me) {
-        const r = document.createElement("button"); r.className = "small"; r.textContent = "রিপোর্ট";
-        r.onclick = async () => { await addDoc(collection(db, "reports"), { room, msgId: x.id, text: m.text, by: me, uid: m.uid, createdAt: serverTimestamp() }); alert("রিপোর্ট গেছে"); };
-        const bl = document.createElement("button"); bl.className = "small"; bl.textContent = "ব্লক";
+        const r = document.createElement("button"); r.className = "small"; r.textContent = "Report";
+        r.onclick = async () => { await addDoc(collection(db, "reports"), { room, msgId: x.id, text: m.text, by: me, uid: m.uid, createdAt: serverTimestamp() }); alert("Report sent"); };
+        const bl = document.createElement("button"); bl.className = "small"; bl.textContent = "Block";
         bl.onclick = () => { localStorage.setItem("blocked", JSON.stringify([...blocked(), m.uid])); loadChat(); };
         div.appendChild(r); div.appendChild(bl);
       }
@@ -476,7 +476,7 @@ function openGroup(groupId, groupName){
         const div = document.createElement("div");
         div.className = "msg" + (m.uid === me ? " mine" : "");
         const pic = m.photo
-          ? `<img src="${m.photo}" width="28" height="28" style="border-radius:50%">`
+          ? `<img src="${esc(m.photo)}" width="28" height="28" style="border-radius:50%">`
           : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
         div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") && /^https:\/\/[a-z0-9.-]*(giphy|tenor)\.com\//.test(m.text.slice(4)) ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
         box.appendChild(div);
