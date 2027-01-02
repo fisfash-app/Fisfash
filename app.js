@@ -741,11 +741,12 @@ trNode(document.body);
 async function loadGifs(q){
   const box=$("gifGrid")||$("gifBox"); box.innerHTML="Loading GIFs...";
   try{
-    const url="https://tenor.googleapis.com/v2/"+(q?"search?q="+encodeURIComponent(q)+"&":"featured?")+"key=AIzaSyAyimkuYQYF_FXVALexPuGQctUWRURdCYQ&limit=24&media_filter=gif,tinygif";
+    const url=q? "https://api.giphy.com/v1/gifs/search?api_key=dc6zaTOxFJmzC&limit=24&q="+encodeURIComponent(q)
+               : "https://api.giphy.com/v1/gifs/trending?api_key=dc6zaTOxFJmzC&limit=24";
     const r=await fetch(url); const j=await r.json(); box.innerHTML="";
-    (j.results||[]).forEach(g=>{
-      const im=document.createElement("img"); im.src=g.media_formats.tinygif.url; im.loading="lazy";
-      im.onclick=async()=>{ await sendChat("gif:"+g.media_formats.gif.url);  $("gifBox").style.display="none"; };
+    (j.data||[]).forEach(g=>{
+      const im=document.createElement("img"); im.src=g.images.fixed_height_small.url; im.loading="lazy";
+      im.onclick=async()=>{ await sendChat("gif:"+g.images.fixed_height.url);  $("gifBox").style.display="none"; };
       box.appendChild(im);
     });
     if(!box.children.length) box.innerHTML="No GIF found";
