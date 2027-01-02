@@ -102,6 +102,22 @@
     </div>
   </div>
 
+  <div id="dmPage" class="page">
+    <div class="card">
+      <h3>✉️ Direct Messages</h3>
+      <div class="sendRow"><input id="dmSearch" placeholder="Search @username..."><button id="dmSearchBtn" class="iconBtn">🔍</button></div>
+      <div id="dmResult"></div>
+      <h4>👥 Friend Requests</h4><div id="friendRequests"><div class="empty">No friend requests.</div></div>
+      <h4>📨 Message Requests</h4><div id="dmRequests"><div class="empty">No requests.</div></div>
+      <h4>💬 Chats</h4><div id="dmList"><div class="empty">No chats yet. Search a @username to start.</div></div>
+      <div id="dmChatBox" style="display:none">
+        <h4 id="dmWith"></h4>
+        <div id="dmMsgs" style="max-height:45vh;overflow:auto"></div>
+        <div class="sendRow"><button id="dmVoiceBtn" class="iconBtn">🎤</button><button id="dmPicBtn" class="iconBtn">🖼️</button><input type="file" id="dmPicFile" accept="image/*" style="display:none"><input id="dmText" placeholder="Message..."><button id="dmSend" class="iconBtn">➤</button></div>
+      </div>
+    </div>
+  </div>
+
   <div id="setPage" class="page">
     <div class="card">
       <h3>⚙️ সেটিংস</h3>
@@ -187,6 +203,7 @@
     <button data-p="pollPage"><span class="nav-icon">🗳️</span><span class="nav-label">পোল</span></button>
     <button data-p="chatPage"><span class="nav-icon">🌍</span><span class="nav-label">চ্যাট</span></button>
     <button data-p="setPage"><span class="nav-icon">⚙️</span><span class="nav-label">সেটিংস</span></button>
+    <button data-p="dmPage"><span class="nav-icon">✉️</span><span class="nav-label">DM</span></button>
     <button data-p="groupPage"><span class="nav-icon">👥</span><span class="nav-label">গ্রুপ</span></button>
   </nav>
 </div>

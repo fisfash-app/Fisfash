@@ -853,6 +853,7 @@ if(sessionStorage.getItem("wantSignup")){ sessionStorage.removeItem("wantSignup"
 window._replyTo=null; window._grpReplyTo=null;
 function renderText(t){
   if(t.startsWith("voice:")) return '<audio controls src="'+t.slice(6)+'"></audio>';
+  if(t.startsWith("pic:data:image")) return '<img src="'+t.slice(4)+'" style="max-width:220px;border-radius:14px">';
   return '<p>'+esc(t).replace(/@([a-z0-9_.]+)/gi,'<b class="mention">@$1</b>')+'</p>';
 }
 let _rec=null,_chunks=[];
@@ -872,4 +873,122 @@ if($("voiceBtn")) $("voiceBtn").onclick=async()=>{
     _rec.start(); $("voiceBtn").textContent="⏹️";
     setTimeout(()=>{ if(_rec) _rec.stop(); },30000);
   }catch(e){ alert("Microphone permission needed for voice messages 🎤"); }
+};
+
+// ---------- Personal DM ----------
+let dmWithUid=null, dmWithName="", unsubDm=null, unsubDmList=null;
+const dmId=(a,b)=>[a,b].sort().join("_");
+async function openDm(uid,name){
+  dmWithUid=uid; dmWithName=name;
+  $("dmChatBox").style.display="block"; $("dmWith").textContent="✉️ "+name;
+  const _ex=await getDoc(doc(db,"dms",dmId(me,uid))); if(!_ex.exists()) await setDoc(doc(db,"dms",dmId(me,uid)),{members:[me,uid],names:{[me]:myProfile.nick||"Friend",[uid]:name},requestedBy:me,accepted:false,updatedAt:serverTimestamp()});
+  if(unsubDm) unsubDm();
+  unsubDm=onSnapshot(query(collection(db,"dms",dmId(me,uid),"msgs"),orderBy("createdAt","desc"),limit(60)),snap=>{
+    const box=$("dmMsgs"); box.innerHTML="";
+    snap.docs.reverse().forEach(x=>{
+      const m=x.data(); const div=document.createElement("div");
+      div.className="msg"+(m.uid===me?" mine":"");
+      div.innerHTML="<b>"+esc(m.nick)+"</b>"+(m.replyToText?'<div class="quote">↩️ '+esc(m.replyToText)+"</div>":"")+renderText(m.text);
+      const rp=document.createElement("button"); rp.className="small"; rp.textContent="↩️ Reply";
+      rp.onclick=()=>{ window._dmReply={nick:m.nick,text:m.text.slice(0,80)}; $("dmText").placeholder="Reply to "+m.nick+"..."; $("dmText").focus(); };
+      div.appendChild(rp); box.appendChild(div);
+    });
+    box.scrollTop=box.scrollHeight;
+  });
+}
+async function sendDm(text){
+  if(!dmWithUid||!text.trim()) return;
+  const isVoice=text.startsWith("voice:")||text.startsWith("pic:");
+  await addDoc(collection(db,"dms",dmId(me,dmWithUid),"msgs"),{uid:me,nick:myProfile.nick||"Friend",username:myProfile.username||null,text:isVoice?text:text.trim().slice(0,500),replyToText:window._dmReply?(window._dmReply.nick+": "+window._dmReply.text):null,createdAt:serverTimestamp()});
+  await setDoc(doc(db,"dms",dmId(me,dmWithUid)),{last:(text.startsWith("pic:")?"🖼️ Photo":(text.startsWith("voice:")?"🎤 Voice":text.trim().slice(0,60))),updatedAt:serverTimestamp()},{merge:true});
+  window._dmReply=null; $("dmText").placeholder="Message...";
+}
+if($("dmSend")) $("dmSend").onclick=async()=>{ await sendDm($("dmText").value); $("dmText").value=""; };
+if($("dmText")) $("dmText").addEventListener("keydown",e=>{ if(e.key==="Enter"){ sendDm($("dmText").value); $("dmText").value=""; }});
+let _dmRec=null,_dmChunks=[];
+if($("dmVoiceBtn")) $("dmVoiceBtn").onclick=async()=>{
+  if(_dmRec){ _dmRec.stop(); return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    _dmRec=new MediaRecorder(stream); _dmChunks=[];
+    _dmRec.ondataavailable=e=>_dmChunks.push(e.data);
+    _dmRec.onstop=()=>{ stream.getTracks().forEach(t=>t.stop());
+      const blob=new Blob(_dmChunks,{type:_dmRec.mimeType||"audio/webm"});
+      const rd=new FileReader(); rd.onload=async()=>{ await sendDm("voice:"+rd.result); };
+      rd.readAsDataURL(blob); _dmRec=null; $("dmVoiceBtn").textContent="🎤"; };
+    _dmRec.start(); $("dmVoiceBtn").textContent="⏹️";
+    setTimeout(()=>{ if(_dmRec) _dmRec.stop(); },30000);
+  }catch(e){ alert("Microphone permission needed for voice messages 🎤"); }
+};
+if($("dmSearchBtn")) $("dmSearchBtn").onclick=async()=>{
+  const q=$("dmSearch").value.trim().replace(/^@/,"").toLowerCase();
+  const box=$("dmResult"); box.innerHTML="";
+  if(!q) return;
+  const snap=await getDoc(doc(db,"usernames",q));
+  if(!snap.exists()){ box.innerHTML='<div class="empty">No user found with @'+esc(q)+'</div>'; return; }
+  const uid=snap.data().uid;
+  if(uid===me){ box.innerHTML='<div class="empty">That is you 😄</div>'; return; }
+  const u=await getDoc(doc(db,"users",uid));
+  const name=(u.exists()&&u.data().nick)||q;
+  const div=document.createElement("div"); div.className="msg";
+  div.innerHTML="<b>"+esc(name)+"</b> <small>@"+esc(q)+"</small> ";
+  const fb=document.createElement("button"); fb.className="small"; fb.textContent="➕ Add Friend";
+  fb.onclick=async()=>{
+    const ex=await getDoc(doc(db,"dms",dmId(me,uid)));
+    if(ex.exists()){ alert("Already friends or request sent 👥"); return; }
+    await setDoc(doc(db,"dms",dmId(me,uid)),{members:[me,uid],names:{[me]:myProfile.nick||"Friend",[uid]:name},requestedBy:me,accepted:false,friendRequest:true,updatedAt:serverTimestamp()});
+    alert("Friend request sent 👥");
+  };
+  const b=document.createElement("button"); b.className="small"; b.textContent="✉️ Message";
+  b.onclick=()=>openDm(uid,name+" (@"+q+")");
+  div.appendChild(fb); div.appendChild(b); box.appendChild(div);
+};
+function loadDmList(){
+  if(unsubDmList) unsubDmList();
+  unsubDmList=onSnapshot(query(collection(db,"dms"),where("members","array-contains",me)),snap=>{
+    const box=$("dmList"); if(!box) return; box.innerHTML="";
+    if(snap.empty){ box.innerHTML='<div class="empty">No chats yet. Search a @username to start.</div>'; return; }
+    const reqBox=$("dmRequests"); if(reqBox) reqBox.innerHTML="";
+    const frBox=$("friendRequests"); if(frBox) frBox.innerHTML="";
+    let anyReq=false, anyFr=false;
+    snap.docs.forEach(x=>{
+      const d=x.data(); const other=(d.members||[]).find(u=>u!==me);
+      const name=(d.names&&d.names[other])||"Friend";
+      const isRequest=d.accepted===false && d.requestedBy && d.requestedBy!==me;
+      const div=document.createElement("div"); div.className="msg";
+      div.innerHTML="<b>✉️ "+esc(name)+"</b>"+(d.last?"<p>"+esc(d.last)+"</p>":"");
+      if(isRequest){
+        if(d.friendRequest) anyFr=true; else anyReq=true;
+        const ac=document.createElement("button"); ac.className="small"; ac.textContent="✅ Accept";
+        ac.onclick=async(e)=>{ e.stopPropagation(); await setDoc(doc(db,"dms",x.id),{accepted:true},{merge:true}); openDm(other,name); };
+        const dc=document.createElement("button"); dc.className="small"; dc.textContent="❌ Decline";
+        dc.onclick=async(e)=>{ e.stopPropagation(); await deleteDoc(doc(db,"dms",x.id)); };
+        div.appendChild(ac); div.appendChild(dc);
+        if(d.friendRequest){ if(frBox) frBox.appendChild(div); }
+        else if(reqBox) reqBox.appendChild(div);
+      } else {
+        div.onclick=()=>openDm(other,name);
+        box.appendChild(div);
+      }
+    });
+    if(reqBox&&!anyReq) reqBox.innerHTML='<div class="empty">No requests.</div>';
+    if(frBox&&!anyFr) frBox.innerHTML='<div class="empty">No friend requests.</div>';
+    if(!box.children.length) box.innerHTML='<div class="empty">No chats yet. Search a @username to start.</div>';
+  });
+}
+setInterval(()=>{ if(me&&!unsubDmList) loadDmList(); },3000);
+
+if($("dmPicBtn")) $("dmPicBtn").onclick=()=>$("dmPicFile").click();
+if($("dmPicFile")) $("dmPicFile").onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const img=new Image(); const url=URL.createObjectURL(f);
+  img.onload=()=>{
+    const scale=Math.min(1,800/Math.max(img.width,img.height));
+    const cv=document.createElement("canvas");
+    cv.width=Math.round(img.width*scale); cv.height=Math.round(img.height*scale);
+    cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+    URL.revokeObjectURL(url);
+    sendDm("pic:"+cv.toDataURL("image/jpeg",0.7));
+  };
+  img.src=url; e.target.value="";
 };
