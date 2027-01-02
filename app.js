@@ -298,7 +298,12 @@ function loadChat(){
       if (blocked().includes(m.uid)) return;
       const div = document.createElement("div"); div.className = "msg" + (m.uid === me ? " mine" : "");
       const pic = m.photo ? `<img src="${esc(m.photo)}" width="28" height="28" style="border-radius:50%">` : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
-      div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") && /^https:\/\/[a-z0-9.-]*(giphy|tenor)\.com\//.test(m.text.slice(4)) ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
+      div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.replyToText ? `<div class="quote">↩️ ${esc(m.replyToText)}</div>` : "") + renderText(m.text);
+      const rp=document.createElement("button"); rp.className="small"; rp.textContent="↩️ Reply";
+      rp.onclick=()=>{ window._replyTo={nick:m.nick,text:m.text.slice(0,80)}; $("chatText").placeholder="Reply to "+m.nick+"..."; $("chatText").focus(); };
+      div.appendChild(rp);
+      if(m.username){ const mn=document.createElement("button"); mn.className="small"; mn.textContent="@ Mention";
+        mn.onclick=()=>{ $("chatText").value="@"+m.username+" "+$("chatText").value; $("chatText").focus(); }; div.appendChild(mn); }
       if (m.uid !== me) {
         const r = document.createElement("button"); r.className = "small"; r.textContent = "Report";
         r.onclick = async () => { await addDoc(collection(db, "reports"), { room, msgId: x.id, text: m.text, by: me, uid: m.uid, createdAt: serverTimestamp() }); alert("Report sent"); };
@@ -317,7 +322,9 @@ function loadChat(){
 }
 async function sendChat(text){
   if (!text.trim()) return;
-  await addDoc(collection(db, "rooms", room, "msgs"), { uid: me, nick: myProfile.nick || "বন্ধু", username: myProfile.username || null, avatar: myProfile.avatar || "👤", photo: myProfile.photo || null, text: text.trim().slice(0, 500), createdAt: serverTimestamp() });
+  const isVoice=text.startsWith("voice:");
+  await addDoc(collection(db, "rooms", room, "msgs"), { uid: me, nick: myProfile.nick || "বন্ধু", username: myProfile.username || null, avatar: myProfile.avatar || "👤", photo: myProfile.photo || null, text: isVoice?text:text.trim().slice(0,500), replyToText: window._replyTo? (window._replyTo.nick+": "+window._replyTo.text):null, createdAt: serverTimestamp() });
+  window._replyTo=null; $("chatText").placeholder="Message...";
 }
 $("chatSend").onclick = async () => { await sendChat($("chatText").value); $("chatText").value = ""; };
 
@@ -478,7 +485,12 @@ function openGroup(groupId, groupName){
         const pic = m.photo
           ? `<img src="${esc(m.photo)}" width="28" height="28" style="border-radius:50%">`
           : `<span class="avatar">${esc(m.avatar || "👤")}</span>`;
-        div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.text.startsWith("gif:") && /^https:\/\/[a-z0-9.-]*(giphy|tenor)\.com\//.test(m.text.slice(4)) ? `<img class="gif" src="${esc(m.text.slice(4))}">` : `<p>${esc(m.text)}</p>`);
+        div.innerHTML = `${pic}<b>${esc(m.nick)}${m.username ? " <small>@" + esc(m.username) + "</small>" : ""}</b>` + (m.replyToText ? `<div class="quote">↩️ ${esc(m.replyToText)}</div>` : "") + renderText(m.text);
+        const rp=document.createElement("button"); rp.className="small"; rp.textContent="↩️ Reply";
+        rp.onclick=()=>{ window._grpReplyTo={nick:m.nick,text:m.text.slice(0,80)}; $("grpText").placeholder="Reply to "+m.nick+"..."; $("grpText").focus(); };
+        div.appendChild(rp);
+        if(m.username){ const mn=document.createElement("button"); mn.className="small"; mn.textContent="@ Mention";
+          mn.onclick=()=>{ $("grpText").value="@"+m.username+" "+$("grpText").value; $("grpText").focus(); }; div.appendChild(mn); }
         box.appendChild(div);
       });
       box.scrollTop = box.scrollHeight;
@@ -493,8 +505,9 @@ async function sendGroupMsg(){
   if (!text) return;
   await addDoc(collection(db, "groups", currentGroup, "msgs"), {
     uid: me, nick: myProfile.nick || "বন্ধু", username: myProfile.username || null, avatar: myProfile.avatar || "👤",
-    photo: myProfile.photo || null, text: text.slice(0, 500), createdAt: serverTimestamp()
+    photo: myProfile.photo || null, text: text.slice(0, 500), replyToText: window._grpReplyTo? (window._grpReplyTo.nick+": "+window._grpReplyTo.text):null, createdAt: serverTimestamp()
   });
+  window._grpReplyTo=null; $("grpText").placeholder="Message...";
   $("grpText").value = "";
 }
 $("grpSend").onclick = sendGroupMsg;
@@ -738,32 +751,6 @@ PHRASES.push(
 trNode(document.body);
 
 // ---------- GIF picker (global chat) ----------
-async function loadGifs(q){
-  const box=$("gifGrid")||$("gifBox"); box.innerHTML="Loading GIFs...";
-  try{
-    const url=q? "https://api.giphy.com/v1/gifs/search?api_key=dc6zaTOxFJmzC&limit=24&q="+encodeURIComponent(q)
-               : "https://api.giphy.com/v1/gifs/trending?api_key=dc6zaTOxFJmzC&limit=24";
-    const r=await fetch(url); const j=await r.json(); box.innerHTML="";
-    (j.data||[]).forEach(g=>{
-      const im=document.createElement("img"); im.src=g.images.fixed_height_small.url; im.loading="lazy";
-      im.onclick=async()=>{ await sendChat("gif:"+g.images.fixed_height.url);  $("gifBox").style.display="none"; };
-      box.appendChild(im);
-    });
-    if(!box.children.length) box.innerHTML="No GIF found";
-  }catch(e){ box.innerHTML="GIF load failed"; }
-}
-if($("gifBtn")) $("gifBtn").onclick=()=>{
-  const box=$("gifBox");
-  if(box.style.display!=="none"){ box.style.display="none"; return; }
-  box.style.display="block";
-  box.innerHTML='<div class="sendRow"><input id="gifSearch" placeholder="Search GIF..."><button id="gifGo" class="iconBtn">🔍</button></div><div id="gifCats"></div><div id="gifGrid"></div>';
-  const cats=["Trending","Funny","Love","Sad","Angry","Dance","Cat","Anime","Celebrate","Wow"];
-  cats.forEach(c=>{ const b=document.createElement("button"); b.className="small"; b.textContent=c;
-    b.onclick=()=>loadGifs(c==="Trending"?"":c); $("gifCats").appendChild(b); });
-  $("gifGo").onclick=()=>loadGifs($("gifSearch").value.trim());
-  const grid=$("gifGrid"); grid.style.cssText="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px";
-  box.id="gifBox"; loadGifs("");
-};
 
 // ---------- Permanent account + logout ----------
 function authUI(){
@@ -861,3 +848,28 @@ if($("sendSignup")) $("sendSignup").onclick=()=>{ sessionStorage.setItem("wantSi
 if(sessionStorage.getItem("wantLogin")){ sessionStorage.removeItem("wantLogin"); const g=$("loginGate"); if(g) g.style.display="flex"; }
 if(sessionStorage.getItem("wantSignup")){ sessionStorage.removeItem("wantSignup");
   setTimeout(()=>{ if($("showSignup")) $("showSignup").click(); },900); }
+
+// ---------- Voice, reply, mention ----------
+window._replyTo=null; window._grpReplyTo=null;
+function renderText(t){
+  if(t.startsWith("voice:")) return '<audio controls src="'+t.slice(6)+'"></audio>';
+  return '<p>'+esc(t).replace(/@([a-z0-9_.]+)/gi,'<b class="mention">@$1</b>')+'</p>';
+}
+let _rec=null,_chunks=[];
+if($("voiceBtn")) $("voiceBtn").onclick=async()=>{
+  if(_rec){ _rec.stop(); return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    _rec=new MediaRecorder(stream); _chunks=[];
+    _rec.ondataavailable=e=>_chunks.push(e.data);
+    _rec.onstop=()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      const blob=new Blob(_chunks,{type:_rec.mimeType||"audio/webm"});
+      const rd=new FileReader();
+      rd.onload=async()=>{ await sendChat("voice:"+rd.result); };
+      rd.readAsDataURL(blob); _rec=null; $("voiceBtn").textContent="🎤";
+    };
+    _rec.start(); $("voiceBtn").textContent="⏹️";
+    setTimeout(()=>{ if(_rec) _rec.stop(); },30000);
+  }catch(e){ alert("Microphone permission needed for voice messages 🎤"); }
+};
